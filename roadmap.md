@@ -63,3 +63,4 @@
 - [x] Consolidar resultados, evolução e rankings com os dados reais
 - [x] Organizar saúde financeira, equilíbrio estimado e decisões em abas
 - [x] Validar cálculos, filtros e navegação com dados reais
+- [x] Cadastro fiscal e códigos de barras no produto

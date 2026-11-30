@@ -1,0 +1,2 @@
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS fiscal jsonb NOT NULL DEFAULT '{}'::jsonb;
+COMMENT ON COLUMN public.products.fiscal IS 'Dados fiscais do produto para futura emissão de nota (NCM, CEST, CFOP, origem, CST/CSOSN, EAN, alíquotas).';

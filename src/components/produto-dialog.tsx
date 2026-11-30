@@ -103,6 +103,15 @@ export function ProdutoDialog({
     }
   }, [aberto, produto]);
 
+  const [novoCodigo, setNovoCodigo] = useState("");
+  const adicionarCodigo = () => {
+    const codigo = novoCodigo.trim();
+    if (!codigo) return;
+    const atuais = form.codigosBarras ?? [];
+    if (atuais.includes(codigo)) { toast.error("Esse código já está cadastrado."); return; }
+    set("codigosBarras", [...atuais, codigo]);
+    setNovoCodigo("");
+  };
   const set = <K extends keyof Produto>(k: K, v: Produto[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
@@ -190,6 +199,8 @@ export function ProdutoDialog({
             <TabsTrigger value="preco">Precificação</TabsTrigger>
             <TabsTrigger value="promo">Promoção / Atacado</TabsTrigger>
             <TabsTrigger value="modalidades">Modalidades</TabsTrigger>
+            <TabsTrigger value="fiscal">Fiscal</TabsTrigger>
+            <TabsTrigger value="barras">Códigos de barras</TabsTrigger>
           </TabsList>
         <div className="min-h-[420px] flex-1 overflow-y-auto px-6 py-4">
           <TabsContent value="gerais" className="mt-0">
@@ -514,6 +525,61 @@ export function ProdutoDialog({
             )}
           </div>
             </div>
+          </TabsContent>
+          <TabsContent value="fiscal" className="mt-0">
+            <h3 className="mb-1 text-sm font-semibold">Cadastro fiscal</h3>
+            <p className="mb-4 text-xs text-muted-foreground">Dados guardados para a futura emissão de nota fiscal. Confirme os códigos com seu contador.</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {([
+                ["ncm", "NCM", "Ex.: 2201.10.00"],
+                ["cest", "CEST", "Ex.: 03.002.00"],
+                ["cfop", "CFOP", "Ex.: 5102"],
+                ["cstCsosn", "CST / CSOSN", "Ex.: 102"],
+                ["ean", "Código de barras (EAN/GTIN)", "Ex.: 7891234567890"],
+                ["unidadeComercial", "Unidade comercial", "Ex.: UN, CX, FD"],
+              ] as const).map(([k, rotulo, ph]) => (
+                <Campo key={k} label={rotulo} htmlFor={`fiscal-${k}`}>
+                  <Input id={`fiscal-${k}`} value={form.fiscal?.[k] ?? ""} placeholder={ph} onChange={(e) => set("fiscal", { ...form.fiscal, [k]: e.target.value })} />
+                </Campo>
+              ))}
+              <Campo label="Origem da mercadoria" htmlFor="fiscal-origem" className="sm:col-span-3">
+                <Select value={form.fiscal?.origem ?? ""} onValueChange={(v) => set("fiscal", { ...form.fiscal, origem: v })}>
+                  <SelectTrigger id="fiscal-origem"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    {["0 - Nacional", "1 - Estrangeira (importação direta)", "2 - Estrangeira (mercado interno)", "3 - Nacional com mais de 40% de conteúdo importado", "4 - Nacional (processos produtivos básicos)", "5 - Nacional com até 40% de conteúdo importado", "6 - Estrangeira sem similar nacional (importação direta)", "7 - Estrangeira sem similar nacional (mercado interno)", "8 - Nacional com mais de 70% de conteúdo importado"].map((o) => <SelectItem key={o} value={o.slice(0, 1)}>{o}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Campo>
+            </div>
+            <p className="mb-3 mt-5 text-sm font-medium">Alíquotas (%)</p>
+            <div className="grid gap-4 sm:grid-cols-4">
+              {([["aliquotaIcms", "ICMS"], ["aliquotaPis", "PIS"], ["aliquotaCofins", "COFINS"], ["aliquotaIpi", "IPI"]] as const).map(([k, rotulo]) => (
+                <Campo key={k} label={rotulo} htmlFor={`fiscal-${k}`}>
+                  <InputNumero id={`fiscal-${k}`} decimal valor={form.fiscal?.[k] ?? 0} onValor={(n) => set("fiscal", { ...form.fiscal, [k]: n })} />
+                </Campo>
+              ))}
+            </div>
+            <Campo label="Observações fiscais" htmlFor="fiscal-obs" className="mt-4">
+              <Input id="fiscal-obs" value={form.fiscal?.observacoes ?? ""} onChange={(e) => set("fiscal", { ...form.fiscal, observacoes: e.target.value })} placeholder="Ex.: substituição tributária, benefício fiscal…" />
+            </Campo>
+          </TabsContent>
+          <TabsContent value="barras" className="mt-0">
+            <h3 className="mb-1 text-sm font-semibold">Códigos de barras</h3>
+            <p className="mb-4 text-xs text-muted-foreground">Cadastre um ou mais códigos (ex.: da unidade e do fardo). Com o cursor no campo, você pode usar o leitor: ele digita o código e o Enter adiciona.</p>
+            <div className="flex gap-2">
+              <Input id="novo-codigo-barras" inputMode="numeric" value={novoCodigo} onChange={(e) => setNovoCodigo(e.target.value)} placeholder="Digite ou leia o código" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); adicionarCodigo(); } }} />
+              <Button type="button" variant="outline" onClick={adicionarCodigo}><Plus className="size-4" />Adicionar</Button>
+            </div>
+            {(form.codigosBarras ?? []).length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Nenhum código cadastrado.</p> : (
+              <ul className="mt-4 grid gap-2">
+                {(form.codigosBarras ?? []).map((c) => (
+                  <li key={c} className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                    <span className="font-mono text-sm">{c}</span>
+                    <Button type="button" variant="ghost" size="icon" aria-label={`Remover código ${c}`} onClick={() => set("codigosBarras", (form.codigosBarras ?? []).filter((x) => x !== c))}><Trash2 className="size-4 text-destructive" /></Button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </TabsContent>
           <TabsContent value="modalidades" className="mt-0">
           <div>

@@ -1,3 +1,4 @@
+import type { Json } from "@/integrations/supabase/types";
 import type React from "react";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -303,6 +304,8 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       ocultar_pdv: !!p.ocultarPdv,
       sub_loja: !!p.subLoja,
       modalidades: p.modalidades ?? [],
+      fiscal: (p.fiscal ?? {}) as Json,
+      codigos_barras: [...new Set((p.codigosBarras ?? []).map((c) => c.trim()).filter(Boolean))],
     };
 
     const existe = produtos.some((x) => x.id === p.id);

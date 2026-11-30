@@ -57,6 +57,25 @@ export type Produto = {
   subLoja?: boolean;
   /** Modalidades de venda com baixa composta no estoque. */
   modalidades?: ModalidadeProduto[];
+  /** Dados fiscais para futura emissão de nota fiscal. */
+  fiscal?: DadosFiscaisProduto;
+  /** Códigos de barras (unidade, fardo…) para leitor. */
+  codigosBarras?: string[];
+};
+
+export type DadosFiscaisProduto = {
+  ncm?: string;
+  cest?: string;
+  cfop?: string;
+  origem?: string;
+  cstCsosn?: string;
+  ean?: string;
+  unidadeComercial?: string;
+  aliquotaIcms?: number;
+  aliquotaPis?: number;
+  aliquotaCofins?: number;
+  aliquotaIpi?: number;
+  observacoes?: string;
 };
 
 /** Item da composição de estoque de uma modalidade (baixa individual). */

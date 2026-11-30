@@ -1,3 +1,4 @@
+import type { DadosFiscaisProduto } from "@/lib/erp";
 import { isoLocal, isoParaDataLocal } from "@/lib/periodo";
 import type { Categoria, ItemComposicao, ModalidadeProduto, Produto } from "@/lib/erp";
 import type { Cliente, Compra } from "@/lib/clientes";
@@ -49,6 +50,8 @@ export const paraProduto = (r: ProdutoRow): Produto => ({
   ocultarPdv: !!r.ocultar_pdv,
   subLoja: !!r.sub_loja,
   modalidades: paraModalidades(r.modalidades),
+  codigosBarras: Array.isArray(r.codigos_barras) ? r.codigos_barras : [],
+  fiscal: r.fiscal && typeof r.fiscal === "object" && !Array.isArray(r.fiscal) ? (r.fiscal as DadosFiscaisProduto) : {},
 });
 
 /** Converte o jsonb de modalidades em estrutura tipada e saneada. */

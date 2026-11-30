@@ -1104,6 +1104,7 @@ export type Database = {
       products: {
         Row: {
           categoria: string
+          codigos_barras: string[]
           created_at: string
           custo_casco: number
           custo_envase: number
@@ -1111,6 +1112,7 @@ export type Database = {
           estoque_cheio: number
           estoque_minimo: number
           estoque_vazio: number
+          fiscal: Json
           id: string
           imagem_url: string | null
           legacy_id: string | null
@@ -1136,6 +1138,7 @@ export type Database = {
         }
         Insert: {
           categoria: string
+          codigos_barras?: string[]
           created_at?: string
           custo_casco?: number
           custo_envase?: number
@@ -1143,6 +1146,7 @@ export type Database = {
           estoque_cheio?: number
           estoque_minimo?: number
           estoque_vazio?: number
+          fiscal?: Json
           id?: string
           imagem_url?: string | null
           legacy_id?: string | null
@@ -1168,6 +1172,7 @@ export type Database = {
         }
         Update: {
           categoria?: string
+          codigos_barras?: string[]
           created_at?: string
           custo_casco?: number
           custo_envase?: number
@@ -1175,6 +1180,7 @@ export type Database = {
           estoque_cheio?: number
           estoque_minimo?: number
           estoque_vazio?: number
+          fiscal?: Json
           id?: string
           imagem_url?: string | null
           legacy_id?: string | null

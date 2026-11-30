@@ -64,6 +64,20 @@
       "when": 1796080551103,
       "tag": "0008_sub_loja_despesa_pagamentos",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796082097036,
+      "tag": "0009_produto_dados_fiscais",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796082162025,
+      "tag": "0010_produto_codigos_barras",
+      "breakpoints": true
     }
   ]
 }
