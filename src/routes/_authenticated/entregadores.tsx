@@ -247,7 +247,7 @@ function EntregadoresPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Entregadores & Auxiliares</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Entregadores</h1>
           <p className="text-sm text-muted-foreground">
             Cadastro real da equipe — usado nos pedidos, no PDV e nas comissões.
           </p>
