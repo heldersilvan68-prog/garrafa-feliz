@@ -174,15 +174,19 @@ export function ProdutoDialog({
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[92vh] w-[95vw] flex-col gap-0 p-0 sm:max-w-6xl">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle>{produto ? "Editar Produto" : "Novo Produto"}</DialogTitle>
           <DialogDescription>
             Preencha os dados do item e o controle de vasilhames retornáveis.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-2">
+        <div className="grid flex-1 gap-4 overflow-y-auto px-6 py-4 lg:grid-cols-2">
+          <div className="grid content-start gap-4">
+          <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Dados gerais e identificação</h3>
+            <div className="grid gap-4">
           <Campo label="Nome do produto" htmlFor="nome">
             <Input
               id="nome"
@@ -255,8 +259,80 @@ export function ProdutoDialog({
               />
             </Campo>
           </div>
+          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 p-4">
+            <div className="min-w-0 pr-4">
+              <p className="text-sm font-medium">Ocultar da listagem principal do PDV</p>
+              <p className="text-xs text-muted-foreground">
+                O produto continua ativo para estoque, relatórios e CMV, mas não aparece como
+                card na tela de vendas (útil para insumos e vasilhames avulsos).
+              </p>
+            </div>
+            <Switch checked={!!form.ocultarPdv} onCheckedChange={(v) => set("ocultarPdv", v)} />
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/5 p-4">
+            <div className="min-w-0 pr-4">
+              <p className="text-sm font-medium">Pertence à Sub-Loja / Setor Secundário</p>
+              <p className="text-xs text-muted-foreground">
+                As vendas deste item alimentam o caixa, as despesas e o DRE próprios da Sub-Loja.
+              </p>
+            </div>
+            <Switch
+              aria-label="Pertence à Sub-Loja / Setor Secundário"
+              checked={!!form.subLoja}
+              onCheckedChange={(v) => set("subLoja", v)}
+            />
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 p-4">
+            <div className="min-w-0 pr-4">
+              <p className="text-sm font-medium">Produto retornável</p>
+              <p className="text-xs text-muted-foreground">
+                Controla vasilhames cheios, vazios e patrimônio de cascos.
+              </p>
+            </div>
+            <Switch checked={form.retornavel} onCheckedChange={(v) => set("retornavel", v)} />
+          </div>
 
-          <div className="rounded-xl border border-border p-4">
+          {form.retornavel && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo label="Vazios no depósito" htmlFor="vazio">
+                <InputNumero
+                  id="vazio"
+                  valor={form.estoqueVazio}
+                  onValor={(n) => set("estoqueVazio", n)}
+                />
+              </Campo>
+              <Campo label="Custo do casco (R$)" htmlFor="casco">
+                <InputNumero
+                  id="casco"
+                  decimal
+                  valor={form.custoCasco}
+                  onValor={(n) => set("custoCasco", n)}
+                />
+              </Campo>
+              <Campo label="Preço de venda do casco (R$)" htmlFor="venda-casco">
+                <InputNumero
+                  id="venda-casco"
+                  decimal
+                  valor={form.precoVendaCasco}
+                  onValor={(n) => set("precoVendaCasco", n)}
+                />
+              </Campo>
+              <Campo label="Custo do envase (R$)" htmlFor="envase">
+                <InputNumero
+                  id="envase"
+                  decimal
+                  valor={form.custoEnvase}
+                  onValor={(n) => set("custoEnvase", n)}
+                />
+              </Campo>
+            </div>
+          )}
+            </div>
+          </section>
+          <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Estoque e embalagem</h3>
+            <div className="grid gap-4">
+          <div>
             <p className="text-sm font-medium">Fardo / caixa</p>
             <p className="mb-3 text-xs text-muted-foreground">
               Informe quantas unidades vêm no fardo para o sistema converter as baixas de estoque
@@ -295,9 +371,38 @@ export function ProdutoDialog({
               </Campo>
             </div>
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo label={`Quantidade mínima (em ${nomeMedida.plural})`} htmlFor="min">
+              <InputNumero
+                id="min"
+                min={0}
+                valor={quantidadeMinima}
+                onValor={(n) => setQuantidadeMinima(Math.max(0, n))}
+              />
+            </Campo>
+            <Campo label={`Quantidade atual (em ${nomeMedida.plural})`} htmlFor="cheio">
+              <InputNumero
+                id="cheio"
+                min={0}
+                valor={quantidadeAtual}
+                onValor={(n) => setQuantidadeAtual(Math.max(0, n))}
+              />
+            </Campo>
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              Total no estoque: <strong>{totalAtual} {totalAtual === 1 ? "garrafa" : "garrafas"}</strong>{" "}
+              ({quantidadeAtual} {quantidadeAtual === 1 ? nomeMedida.singular : nomeMedida.plural}).
+            </p>
+          </div>
 
-          <div className="rounded-xl border border-border p-4">
-            <p className="mb-3 text-sm font-medium">Precificação inteligente (unidade avulsa)</p>
+            </div>
+          </section>
+          </div>
+          <div className="grid content-start gap-4">
+          <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Precificação inteligente</h3>
+            <div className="grid gap-4">
+          <div>
+            
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo label="Preço de Custo Unitário (R$)" htmlFor="custo">
                 <InputNumero
@@ -345,41 +450,35 @@ export function ProdutoDialog({
                 />
               </Campo>
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Margem real praticada:{" "}
-              <strong className={margem < 0 ? "text-destructive" : "text-success"}>
-                {margem.toFixed(2)}%
-              </strong>{" "}
-              · Lucro por unidade: <strong>{brl(form.precoVenda - form.precoCusto)}</strong>
-            </p>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className={`rounded-lg border p-3 ${margem < 0 ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"}`}>
+                <p className="text-xs text-muted-foreground">Margem real praticada</p>
+                <p className={`text-2xl font-bold tabular-nums ${margem < 0 ? "text-destructive" : "text-success"}`}>{margem.toFixed(2)}%</p>
+              </div>
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
+                <p className="text-xs text-muted-foreground">Lucro por unidade</p>
+                <p className="text-2xl font-bold tabular-nums">{brl(form.precoVenda - form.precoCusto)}</p>
+              </div>
+            </div>
           </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo label={`Quantidade mínima (em ${nomeMedida.plural})`} htmlFor="min">
-              <InputNumero
-                id="min"
-                min={0}
-                valor={quantidadeMinima}
-                onValor={(n) => setQuantidadeMinima(Math.max(0, n))}
-              />
-            </Campo>
-            <Campo label={`Quantidade atual (em ${nomeMedida.plural})`} htmlFor="cheio">
-              <InputNumero
-                id="cheio"
-                min={0}
-                valor={quantidadeAtual}
-                onValor={(n) => setQuantidadeAtual(Math.max(0, n))}
-              />
-            </Campo>
-            <p className="text-xs text-muted-foreground sm:col-span-2">
-              Total no estoque: <strong>{totalAtual} {totalAtual === 1 ? "garrafa" : "garrafas"}</strong>{" "}
-              ({quantidadeAtual} {quantidadeAtual === 1 ? nomeMedida.singular : nomeMedida.plural}).
-            </p>
-          </div>
-
-
-          <div className="rounded-xl border border-border p-4">
-            <p className="text-sm font-medium">Promoção / Tabela de atacado (opcional)</p>
+          <Campo
+            label="Desconto automático por unidade (R$)"
+            htmlFor="desc-completa"
+          >
+            <InputNumero
+              id="desc-completa"
+              decimal
+              valor={form.descontoCompleta}
+              onValor={(n) => set("descontoCompleta", n)}
+            />
+          </Campo>
+            </div>
+          </section>
+          <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Promoção / Tabela de atacado</h3>
+            <div className="grid gap-4">
+          <div>
+            
             <p className="mb-3 text-xs text-muted-foreground">
               Regra progressiva: a cada X unidades, o lote sai pelo preço do combo. As unidades
               restantes seguem no preço avulso.
@@ -408,33 +507,10 @@ export function ProdutoDialog({
               </p>
             )}
           </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 p-4">
-            <div className="min-w-0 pr-4">
-              <p className="text-sm font-medium">Ocultar da listagem principal do PDV</p>
-              <p className="text-xs text-muted-foreground">
-                O produto continua ativo para estoque, relatórios e CMV, mas não aparece como
-                card na tela de vendas (útil para insumos e vasilhames avulsos).
-              </p>
             </div>
-            <Switch checked={!!form.ocultarPdv} onCheckedChange={(v) => set("ocultarPdv", v)} />
+          </section>
           </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/5 p-4">
-            <div className="min-w-0 pr-4">
-              <p className="text-sm font-medium">Pertence à Sub-Loja / Setor Secundário</p>
-              <p className="text-xs text-muted-foreground">
-                As vendas deste item alimentam o caixa, as despesas e o DRE próprios da Sub-Loja.
-              </p>
-            </div>
-            <Switch
-              aria-label="Pertence à Sub-Loja / Setor Secundário"
-              checked={!!form.subLoja}
-              onCheckedChange={(v) => set("subLoja", v)}
-            />
-          </div>
-
-          <div className="rounded-xl border border-border p-4">
+          <div className="rounded-xl border border-border bg-card p-4 lg:col-span-2">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium">Modalidades / Opções do produto</p>
@@ -574,71 +650,13 @@ export function ProdutoDialog({
               ))}
             </div>
           </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 p-4">
-            <div className="min-w-0 pr-4">
-              <p className="text-sm font-medium">Produto retornável</p>
-              <p className="text-xs text-muted-foreground">
-                Controla vasilhames cheios, vazios e patrimônio de cascos.
-              </p>
-            </div>
-            <Switch checked={form.retornavel} onCheckedChange={(v) => set("retornavel", v)} />
-          </div>
-
-          {form.retornavel && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Campo label="Vazios no depósito" htmlFor="vazio">
-                <InputNumero
-                  id="vazio"
-                  valor={form.estoqueVazio}
-                  onValor={(n) => set("estoqueVazio", n)}
-                />
-              </Campo>
-              <Campo label="Custo do casco (R$)" htmlFor="casco">
-                <InputNumero
-                  id="casco"
-                  decimal
-                  valor={form.custoCasco}
-                  onValor={(n) => set("custoCasco", n)}
-                />
-              </Campo>
-              <Campo label="Preço de venda do casco (R$)" htmlFor="venda-casco">
-                <InputNumero
-                  id="venda-casco"
-                  decimal
-                  valor={form.precoVendaCasco}
-                  onValor={(n) => set("precoVendaCasco", n)}
-                />
-              </Campo>
-              <Campo label="Custo do envase (R$)" htmlFor="envase">
-                <InputNumero
-                  id="envase"
-                  decimal
-                  valor={form.custoEnvase}
-                  onValor={(n) => set("custoEnvase", n)}
-                />
-              </Campo>
-            </div>
-          )}
-
-          <Campo
-            label="Desconto automático por unidade (R$)"
-            htmlFor="desc-completa"
-          >
-            <InputNumero
-              id="desc-completa"
-              decimal
-              valor={form.descontoCompleta}
-              onValor={(n) => set("descontoCompleta", n)}
-            />
-          </Campo>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t border-border bg-background px-6 py-4">
           <Button variant="outline" onClick={() => setAberto(false)}>
             Cancelar
           </Button>
-          <Button onClick={submit}>Salvar</Button>
+          <Button onClick={submit}>{produto ? "Salvar alterações" : "Salvar"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
