@@ -321,7 +321,7 @@ function PedidosPage() {
             <PdvDrawer>
               <Button size="lg" className="w-full">
                 <Plus className="size-4" />
-                Nova venda / Pedido express
+                Nova venda
               </Button>
             </PdvDrawer>
             <div className="relative">
