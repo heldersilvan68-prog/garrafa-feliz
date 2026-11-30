@@ -203,3 +203,83 @@ export function pedidosLojaPrincipal(pedidos: Pedido[], produtos: Produto[]): Pe
   }
   return resultado;
 }
+
+export type MovimentoCaixaSubLoja = {
+  id: string;
+  data: string;
+  tipo: "entrada" | "saida";
+  descricao: string;
+  forma: string;
+  valor: number;
+  saldo: number;
+};
+
+export type FluxoCaixaSubLoja = {
+  entradas: number;
+  saidas: number;
+  saldo: number;
+  porForma: { forma: string; entradas: number; saidas: number; saldo: number }[];
+  movimentos: MovimentoCaixaSubLoja[];
+};
+
+/** Formas de recebimento que não entram como dinheiro no caixa no momento da venda. */
+const FORMAS_SEM_ENTRADA = new Set(["Fiado", "Vale"]);
+
+/**
+ * Fluxo de caixa interno: entradas são a parte da Sub-Loja dos pagamentos recebidos
+ * (sem fiado e vale) e saídas são as despesas exclusivas, por forma de pagamento.
+ */
+export function fluxoCaixaSubLoja(
+  faixa: Faixa,
+  pedidos: Pedido[],
+  produtos: Produto[],
+  despesas: Pick<DespesaSubLoja, "id" | "data" | "valor" | "descricao" | "pagamentos" | "criadoEm">[],
+): FluxoCaixaSubLoja {
+  const brutos: Omit<MovimentoCaixaSubLoja, "saldo">[] = [];
+  for (const pedido of pedidos) {
+    if (!pedidoRealizado(pedido) || !dentroFaixa(pedido.criadoEm, faixa)) continue;
+    const brutoPedido = pedido.itens.reduce((t, i) => t + totalItemPedido(i), 0);
+    if (brutoPedido <= 0) continue;
+    const brutoSub = pedido.itens
+      .filter((i) => itemPertenceSubLoja(i, produtos))
+      .reduce((t, i) => t + totalItemPedido(i), 0);
+    if (brutoSub <= 0) continue;
+    const proporcao = Math.min(1, brutoSub / brutoPedido);
+    const pagamentos = pedido.pagamentos.length > 0
+      ? pedido.pagamentos
+      : [{ forma: pedido.pagamento, valor: pedido.total }];
+    pagamentos.forEach((p, idx) => {
+      if (FORMAS_SEM_ENTRADA.has(p.forma)) return;
+      const valor = centavos(p.valor * proporcao);
+      if (valor <= 0) return;
+      brutos.push({ id: `${pedido.id}-${idx}`, data: pedido.criadoEm, tipo: "entrada", descricao: `Venda #${pedido.numero} · ${pedido.clienteNome || "Consumidor final"}`, forma: p.forma, valor });
+    });
+  }
+  for (const d of despesas) {
+    if (!dentroFaixa(d.data, faixa)) continue;
+    const formas = d.pagamentos.length > 0 ? d.pagamentos : [{ forma: "Não informada", valor: d.valor }];
+    formas.forEach((p, idx) => {
+      if (p.valor <= 0) return;
+      brutos.push({ id: `${d.id}-${idx}`, data: d.data, tipo: "saida", descricao: d.descricao, forma: p.forma, valor: centavos(p.valor) });
+    });
+  }
+  brutos.sort((a, b) => a.data.slice(0, 10).localeCompare(b.data.slice(0, 10)) || a.data.localeCompare(b.data));
+  let saldo = 0;
+  const porForma = new Map<string, { entradas: number; saidas: number }>();
+  const movimentos = brutos.map((m) => {
+    saldo = centavos(saldo + (m.tipo === "entrada" ? m.valor : -m.valor));
+    const f = porForma.get(m.forma) ?? { entradas: 0, saidas: 0 };
+    if (m.tipo === "entrada") f.entradas += m.valor; else f.saidas += m.valor;
+    porForma.set(m.forma, f);
+    return { ...m, saldo };
+  });
+  const entradas = centavos(movimentos.filter((m) => m.tipo === "entrada").reduce((t, m) => t + m.valor, 0));
+  const saidas = centavos(movimentos.filter((m) => m.tipo === "saida").reduce((t, m) => t + m.valor, 0));
+  return {
+    entradas,
+    saidas,
+    saldo: centavos(entradas - saidas),
+    porForma: [...porForma].map(([forma, f]) => ({ forma, entradas: centavos(f.entradas), saidas: centavos(f.saidas), saldo: centavos(f.entradas - f.saidas) })).sort((a, b) => b.entradas - a.entradas),
+    movimentos: movimentos.reverse(),
+  };
+}

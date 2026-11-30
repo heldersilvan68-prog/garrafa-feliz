@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const expect = (actual: unknown) => ({
   toBe: (expected: unknown) => assert.equal(actual, expected),
 });
-import { analisarSubLoja, calcularCmvItem, pedidosLojaPrincipal, type DespesaSubLoja } from "@/lib/sub-loja";
+import { analisarSubLoja, fluxoCaixaSubLoja, calcularCmvItem, pedidosLojaPrincipal, type DespesaSubLoja } from "@/lib/sub-loja";
 import type { Pedido } from "@/lib/pedidos";
 import type { Produto } from "@/lib/erp";
 
@@ -82,5 +82,18 @@ describe("Sub-Loja", () => {
     expect(misto?.itens.length).toBe(1);
     expect(misto?.pagamentos[0]?.valor).toBe(42);
     expect(misto?.pagamentos[1]?.valor).toBe(18);
+  });
+
+  it("fluxo de caixa: entra a parte da Sub-Loja sem fiado/vale e sai cada forma da despesa", () => {
+    const pedido = venda({ pagamentos: [{ forma: "PIX", valor: 50 }, { forma: "Fiado", valor: 50 }] });
+    const despesas: DespesaSubLoja[] = [
+      { id: "d", descricao: "Gelo", categoria: "Insumos", valor: 9, data: "2026-11-24", pagamentos: [{ forma: "PIX", valor: 5 }, { forma: "Dinheiro", valor: 4 }], criadoEm: "" },
+    ];
+    const fluxo = fluxoCaixaSubLoja(faixa, [pedido], produtos, despesas);
+    expect(fluxo.entradas).toBe(20);
+    expect(fluxo.saidas).toBe(9);
+    expect(fluxo.saldo).toBe(11);
+    expect(fluxo.porForma.find((f) => f.forma === "PIX")?.saldo).toBe(15);
+    expect(fluxo.movimentos[0]?.saldo).toBe(11);
   });
 });
