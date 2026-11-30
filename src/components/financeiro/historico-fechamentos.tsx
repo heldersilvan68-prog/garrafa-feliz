@@ -30,7 +30,7 @@ function Linha({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?
 }
 
 function DetalheSessao({ caixa }: { caixa: Caixa }) {
-  const { pedidos } = usePedidos();
+  const { pedidosLoja: pedidos } = usePedidos();
   const { despesas } = useDespesas();
 
   const d = useMemo(() => {

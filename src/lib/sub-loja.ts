@@ -167,3 +167,34 @@ export function analisarSubLoja(
     linhas: linhas.sort((a, b) => b.data.localeCompare(a.data) || b.numero - a.numero),
   };
 }
+
+/**
+ * Visão da loja central: remove os itens da Sub-Loja e reduz total e pagamentos
+ * na mesma proporção usada pela aba Sub-Loja, para que as duas somem o pedido inteiro.
+ * Pedidos só com itens da Sub-Loja saem da visão.
+ */
+export function pedidosLojaPrincipal(pedidos: Pedido[], produtos: Produto[]): Pedido[] {
+  const resultado: Pedido[] = [];
+  for (const pedido of pedidos) {
+    const itensLoja = pedido.itens.filter((item) => !itemPertenceSubLoja(item, produtos));
+    if (itensLoja.length === pedido.itens.length) {
+      resultado.push(pedido);
+      continue;
+    }
+    if (itensLoja.length === 0) continue;
+    const bruto = pedido.itens.reduce((t, i) => t + totalItemPedido(i), 0);
+    const brutoLoja = itensLoja.reduce((t, i) => t + totalItemPedido(i), 0);
+    const fator = bruto > 0 ? Math.min(1, Math.max(0, brutoLoja / bruto)) : 1;
+    const escala = (v: number) => centavos(v * fator);
+    resultado.push({
+      ...pedido,
+      itens: itensLoja,
+      total: escala(pedido.total),
+      pagamentos: pedido.pagamentos.map((p) => ({ ...p, valor: escala(p.valor) })),
+      valorFiado: escala(pedido.valorFiado),
+      desconto: escala(pedido.desconto),
+      ...(pedido.creditoUsado !== undefined ? { creditoUsado: escala(pedido.creditoUsado) } : {}),
+    });
+  }
+  return resultado;
+}

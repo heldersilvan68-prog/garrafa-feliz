@@ -14,7 +14,7 @@ import { calcularSaldos } from "@/lib/saldos";
  * apenas as movimentações daquele período.
  */
 export function SaldosCards({ faixa }: { faixa?: Faixa }) {
-  const { pedidos } = usePedidos();
+  const { pedidosLoja: pedidos } = usePedidos();
   const { despesas } = useDespesas();
   const { caixas } = useCaixa();
   const s = useMemo(

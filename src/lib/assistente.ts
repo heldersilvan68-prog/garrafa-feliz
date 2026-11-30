@@ -3,6 +3,7 @@ import type { Despesa } from "@/lib/despesas";
 import { rotuloQuantidadeProduto, type Produto } from "@/lib/erp";
 import { isoLocal, type Faixa } from "@/lib/periodo";
 import type { Pedido } from "@/lib/pedidos";
+import { pedidosLojaPrincipal } from "@/lib/sub-loja";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -26,7 +27,7 @@ export function resumoParaAssistente(
   equipe: string[],
   hoje = new Date(),
 ) {
-  const d = analisarDesempenho(faixa, pedidos, despesas, produtos, hoje, new Set(equipe.map((n) => n.trim())));
+  const d = analisarDesempenho(faixa, pedidosLojaPrincipal(pedidos, produtos), despesas, produtos, hoje, new Set(equipe.map((n) => n.trim())));
   const porNome = new Map(produtos.map((p) => [p.nome, p]));
   const porId = new Map(produtos.map((p) => [p.id, p]));
   return {

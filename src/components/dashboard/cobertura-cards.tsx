@@ -7,7 +7,7 @@ import { usePedidos } from "@/context/pedidos";
 
 export function CoberturaCards() {
   const { produtos } = useEstoque();
-  const { pedidos } = usePedidos();
+  const { pedidosLoja: pedidos } = usePedidos();
   const lista = coberturaProdutos(produtos, pedidos).filter((p) => p.vendidosMes > 0 || p.emEstoque > 0);
 
   if (lista.length === 0) {

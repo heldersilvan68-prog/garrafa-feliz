@@ -173,7 +173,7 @@ function Conferencia({ conta, saldo }: { conta: Conta; saldo: number }) {
 }
 
 export function Tesouraria() {
-  const { pedidos } = usePedidos();
+  const { pedidosLoja: pedidos } = usePedidos();
   const { despesas } = useDespesas();
   const { caixas, caixaAberto } = useCaixa();
   const [periodo, setPeriodo] = useState<PeriodoId>("mes");

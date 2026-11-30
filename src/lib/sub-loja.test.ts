@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const expect = (actual: unknown) => ({
   toBe: (expected: unknown) => assert.equal(actual, expected),
 });
-import { analisarSubLoja, calcularCmvItem, type DespesaSubLoja } from "@/lib/sub-loja";
+import { analisarSubLoja, calcularCmvItem, pedidosLojaPrincipal, type DespesaSubLoja } from "@/lib/sub-loja";
 import type { Pedido } from "@/lib/pedidos";
 import type { Produto } from "@/lib/erp";
 
@@ -71,5 +71,16 @@ describe("Sub-Loja", () => {
     item.qtd = 2;
     item.composicao = [{ produtoId: "principal", qtd: 3 }];
     expect(calcularCmvItem(item, produtos)).toBe(32);
+  });
+  it("loja central recebe só a parte não Sub-Loja e pedidos só da Sub-Loja saem", () => {
+    const [misto, ...resto] = pedidosLojaPrincipal([
+      venda(),
+      venda({ id: "p2", itens: [venda().itens[0]!] }),
+    ], produtos);
+    expect(resto.length).toBe(0);
+    expect(misto?.total).toBe(60);
+    expect(misto?.itens.length).toBe(1);
+    expect(misto?.pagamentos[0]?.valor).toBe(42);
+    expect(misto?.pagamentos[1]?.valor).toBe(18);
   });
 });

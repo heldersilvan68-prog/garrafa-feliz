@@ -24,3 +24,4 @@
 - Permanent sale deletion uses a single owner-scoped database transaction to reverse balances and remove linked records; closed cash sessions and paid settlements block it to preserve reconciled finances.
 - The Sub-Loja module reads the historical `order_items.sub_loja` and `order_items.cmv` snapshots, allocates mixed-order revenue and payments by item share, and keeps its expenses and daily closings separate from the main cash register.
 - Enter selects the primary dialog action before checking availability and never falls back to secondary/dismissive actions; a capture guard blocks focused dismiss controls to prevent losing drafts.
+- Main-store cash, revenue, DRE, reports, performance and the assistant read `pedidosLoja` (`pedidosLojaPrincipal` in `src/lib/sub-loja.ts`), which strips Sub-Loja items and scales payments by the same share, so Sub-Loja sales count only in the Sub-Loja tab.

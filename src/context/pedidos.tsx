@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useEstoque } from "@/context/estoque";
+import { pedidosLojaPrincipal } from "@/lib/sub-loja";
 import {
   paraPedido,
   mapearPedidos,
@@ -22,6 +24,8 @@ type NovoPedido = Omit<Pedido, "id" | "numero" | "criadoEm" | "status"> & {
 
 type Ctx = {
   pedidos: Pedido[];
+  /** Pedidos sem os itens da Sub-Loja: base do caixa e do faturamento da loja central. */
+  pedidosLoja: Pedido[];
   carregando: boolean;
   criar: (p: NovoPedido) => Promise<Pedido>;
   alterarStatus: (id: string, status: StatusPedido) => void;
@@ -301,9 +305,13 @@ export function PedidosProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }, "Não foi possível excluir a venda");
 
+  const { produtos } = useEstoque();
+  const pedidosLoja = useMemo(() => pedidosLojaPrincipal(pedidos, produtos), [pedidos, produtos]);
+
   const valor = useMemo<Ctx>(
     () => ({
       pedidos,
+      pedidosLoja,
       carregando: isLoading,
       criar: (p) => criarMut.mutateAsync(p),
       alterarStatus: (id, status) => statusMut.mutate({ id, status }),
@@ -314,7 +322,7 @@ export function PedidosProvider({ children }: { children: ReactNode }) {
       darBaixa: (id, forma, converterParcelas) =>
         baixaMut.mutate({ id, forma, converterParcelas }),
     }),
-    [pedidos, isLoading, criarMut.mutateAsync, statusMut.mutate, atualizarMut.mutateAsync, cancelarMut.mutateAsync, excluirMut.mutateAsync, baixaMut.mutate],
+    [pedidos, pedidosLoja, isLoading, criarMut.mutateAsync, statusMut.mutate, atualizarMut.mutateAsync, cancelarMut.mutateAsync, excluirMut.mutateAsync, baixaMut.mutate],
   );
 
   return (

@@ -87,7 +87,7 @@ function Kpi({ label, valor, hint }: { label: string; valor: string; hint?: stri
 }
 
 function RelatoriosPage() {
-  const { pedidos } = usePedidos();
+  const { pedidosLoja: pedidos } = usePedidos();
   const { despesas } = useDespesas();
   const { produtos } = useEstoque();
   const { caixaAberto } = useCaixa();

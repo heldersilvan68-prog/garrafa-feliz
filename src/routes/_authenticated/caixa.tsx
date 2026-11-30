@@ -429,7 +429,7 @@ function FecharCaixaDialog({
 
 function CaixaPage() {
   const { caixaAberto, caixas, excluirMovimento } = useCaixa();
-  const { pedidos } = usePedidos();
+  const { pedidosLoja: pedidos } = usePedidos();
   const { despesas } = useDespesas();
   const dia = hojeISO();
   // Tudo na tela é da SESSÃO de caixa aberta (não do dia do calendário):

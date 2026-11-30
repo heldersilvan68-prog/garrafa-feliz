@@ -11,7 +11,7 @@ import type { Faixa } from "@/lib/periodo";
  * É a única fonte de KPIs do sistema — Dashboard, Financeiro e Relatórios usam este hook.
  */
 export function useResumo(faixa: Faixa) {
-  const { pedidos, carregando: carregandoPedidos } = usePedidos();
+  const { pedidosLoja: pedidos, carregando: carregandoPedidos } = usePedidos();
   const { despesas, carregando: carregandoDespesas } = useDespesas();
   const { produtos, carregando: carregandoProdutos } = useEstoque();
   const { config } = useConfiguracoes();

@@ -11,7 +11,7 @@ import { usePedidos } from "@/context/pedidos";
 import type { Faixa } from "@/lib/periodo";
 
 export function ClientesCobrar() {
-  const { pedidos } = usePedidos();
+  const { pedidosLoja: pedidos } = usePedidos();
   const { clientes } = useClientes();
   const lista = clientesParaCobrar(pedidos, clientes);
   const total = lista.reduce((s, c) => s + c.valor, 0);

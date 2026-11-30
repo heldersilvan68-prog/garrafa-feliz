@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_authenticated/desempenho")({
 
 function DesempenhoPage() {
   const search = Route.useSearch(); const navigate = Route.useNavigate();
-  const { pedidos, carregando: cp } = usePedidos();
+  const { pedidosLoja: pedidos, carregando: cp } = usePedidos();
   const { despesas, carregando: cd } = useDespesas();
   const { produtos, carregando: ce } = useEstoque();
   const { clientes, carregando: cc } = useClientes();

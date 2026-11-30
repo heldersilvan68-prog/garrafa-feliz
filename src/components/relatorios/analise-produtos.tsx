@@ -20,7 +20,7 @@ import { baixarCSV } from "@/lib/relatorios";
 /** Relatório operacional: giro por produto, lucro bruto e necessidade de reposição. */
 export function AnaliseProdutos({ faixa }: { faixa: Faixa }) {
   const { produtos } = useEstoque();
-  const { pedidos } = usePedidos();
+  const { pedidosLoja: pedidos } = usePedidos();
 
   const linhas = useMemo(() => {
     const validos = pedidos.filter((p) => p.status !== "cancelado" && dentroFaixa(p.criadoEm, faixa));
