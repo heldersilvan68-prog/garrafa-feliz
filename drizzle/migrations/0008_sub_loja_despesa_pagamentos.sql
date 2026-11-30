@@ -1,0 +1,2 @@
+ALTER TABLE public.sub_loja_expenses ADD COLUMN pagamentos jsonb NOT NULL DEFAULT '[]'::jsonb;
+COMMENT ON COLUMN public.sub_loja_expenses.pagamentos IS 'Formas de pagamento usadas: lista de {forma, valor}';

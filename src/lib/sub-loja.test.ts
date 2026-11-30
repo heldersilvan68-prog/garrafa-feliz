@@ -47,8 +47,8 @@ describe("Sub-Loja", () => {
 
   it("desconta somente despesas exclusivas do período no lucro líquido", () => {
     const despesas: DespesaSubLoja[] = [
-      { id: "1", descricao: "Embalagens", categoria: "Insumos", valor: 8, data: "2026-11-23", criadoEm: "" },
-      { id: "2", descricao: "Outro mês", categoria: "Insumos", valor: 100, data: "2026-10-23", criadoEm: "" },
+      { id: "1", descricao: "Embalagens", categoria: "Insumos", valor: 8, data: "2026-11-23", pagamentos: [], criadoEm: "" },
+      { id: "2", descricao: "Outro mês", categoria: "Insumos", valor: 100, data: "2026-10-23", pagamentos: [], criadoEm: "" },
     ];
     const resumo = analisarSubLoja(faixa, [venda()], produtos, despesas);
     expect(resumo.despesas).toBe(8);

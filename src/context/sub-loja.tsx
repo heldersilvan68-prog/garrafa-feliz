@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import type { Database } from "@/integrations/supabase/types";
 import type { DespesaSubLoja, FechamentoSubLoja, ResumoSubLoja } from "@/lib/sub-loja";
 
-type NovaDespesa = Pick<DespesaSubLoja, "descricao" | "valor" | "categoria" | "data">;
+type NovaDespesa = Pick<DespesaSubLoja, "descricao" | "valor" | "categoria" | "data" | "pagamentos">;
 type NovoFechamento = Omit<FechamentoSubLoja, "id" | "fechadoEm">;
 
 type SubLojaContexto = {
@@ -41,6 +41,9 @@ export function SubLojaProvider({ children }: { children: ReactNode }) {
         valor: numero(linha.valor),
         categoria: linha.categoria,
         data: linha.data,
+        pagamentos: Array.isArray(linha.pagamentos)
+          ? (linha.pagamentos as { forma?: unknown; valor?: unknown }[]).map((p) => ({ forma: String(p.forma ?? ""), valor: Number(p.valor ?? 0) }))
+          : [],
         criadoEm: linha.created_at,
       }));
     },

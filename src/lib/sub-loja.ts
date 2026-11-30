@@ -9,8 +9,13 @@ export type DespesaSubLoja = {
   valor: number;
   categoria: string;
   data: string;
+  /** Formas usadas para pagar a despesa; a soma é igual ao valor. */
+  pagamentos: PagamentoDespesaSubLoja[];
   criadoEm: string;
 };
+
+export type PagamentoDespesaSubLoja = { forma: string; valor: number };
+export const FORMAS_DESPESA_SUB_LOJA = ["PIX", "Dinheiro", "Débito", "Crédito", "Boleto", "Transferência"] as const;
 
 export type FechamentoSubLoja = {
   id: string;

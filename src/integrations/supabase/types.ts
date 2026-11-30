@@ -1392,6 +1392,7 @@ export type Database = {
           data: string
           descricao: string
           id: string
+          pagamentos: Json
           updated_at: string
           user_id: string
           valor: number
@@ -1402,6 +1403,7 @@ export type Database = {
           data: string
           descricao: string
           id?: string
+          pagamentos?: Json
           updated_at?: string
           user_id: string
           valor: number
@@ -1412,6 +1414,7 @@ export type Database = {
           data?: string
           descricao?: string
           id?: string
+          pagamentos?: Json
           updated_at?: string
           user_id?: string
           valor?: number

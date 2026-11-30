@@ -50,6 +50,7 @@ import { FiltroPeriodo } from "@/components/filtro-periodo";
 import { usePeriodo } from "@/hooks/use-periodo";
 import { useEstoque } from "@/context/estoque";
 import { usePedidos } from "@/context/pedidos";
+import { FORMAS_DESPESA_SUB_LOJA } from "@/lib/sub-loja";
 import { useSubLoja } from "@/context/sub-loja";
 import { brl } from "@/lib/erp";
 import { dataBR } from "@/lib/despesas";
@@ -166,6 +167,8 @@ function SubLojaPage() {
   const [valor, setValor] = useState("");
   const [categoria, setCategoria] = useState("Operação");
   const [dataDespesa, setDataDespesa] = useState(isoLocal(new Date()));
+  const [formasDespesa, setFormasDespesa] = useState<{ forma: string; valor: string }[]>([{ forma: "PIX", valor: "" }]);
+  const lerValor = (texto: string) => Number(texto.replace(",", "."));
 
   const faixaDia = useMemo(() => ({ inicio: diaCaixa, fim: diaCaixa }), [diaCaixa]);
   const resumoDia = useMemo(
@@ -187,6 +190,19 @@ function SubLojaPage() {
       toast.error("Preencha descrição, categoria, data e um valor maior que zero.");
       return;
     }
+    const total = Math.round(numero * 100) / 100;
+    const linhas = formasDespesa.length === 1 && !formasDespesa[0]?.valor.trim()
+      ? [{ forma: formasDespesa[0]?.forma ?? "PIX", valor: total }]
+      : formasDespesa.map((f) => ({ forma: f.forma, valor: Math.round(lerValor(f.valor) * 100) / 100 }));
+    if (linhas.some((f) => !Number.isFinite(f.valor) || f.valor <= 0)) {
+      toast.error("Informe um valor maior que zero em cada forma de pagamento.");
+      return;
+    }
+    const soma = Math.round(linhas.reduce((t, f) => t + f.valor, 0) * 100) / 100;
+    if (soma !== total) {
+      toast.error(`As formas de pagamento somam R$ ${soma.toFixed(2).replace(".", ",")}, mas a despesa é R$ ${total.toFixed(2).replace(".", ",")}.`);
+      return;
+    }
     setSalvandoDespesa(true);
     try {
       await adicionarDespesa({
@@ -194,9 +210,11 @@ function SubLojaPage() {
         valor: Math.round(numero * 100) / 100,
         categoria: categoria.trim(),
         data: dataDespesa,
+        pagamentos: linhas,
       });
       setDescricao("");
       setValor("");
+      setFormasDespesa([{ forma: "PIX", valor: "" }]);
     } finally {
       setSalvandoDespesa(false);
     }
@@ -306,13 +324,24 @@ function SubLojaPage() {
                   <div className="grid gap-2"><Label htmlFor="sub-despesa-data">Data</Label><Input id="sub-despesa-data" type="date" value={dataDespesa} onChange={(e) => setDataDespesa(e.target.value)} /></div>
                 </div>
                 <div className="grid gap-2"><Label>Categoria</Label><Select value={categoria} onValueChange={setCategoria}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["Operação", "Insumos", "Pessoal", "Combustível", "Manutenção", "Outros"].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div>
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between gap-2"><Label>Forma de pagamento</Label><Button type="button" variant="outline" size="sm" onClick={() => setFormasDespesa((l) => [...l, { forma: "Dinheiro", valor: "" }])}><Plus className="size-4" />Adicionar forma</Button></div>
+                  {formasDespesa.map((f, i) => (
+                    <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
+                      <Select value={f.forma} onValueChange={(v) => setFormasDespesa((l) => l.map((x, j) => (j === i ? { ...x, forma: v } : x)))}><SelectTrigger aria-label={`Forma ${i + 1}`}><SelectValue /></SelectTrigger><SelectContent>{FORMAS_DESPESA_SUB_LOJA.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select>
+                      <Input inputMode="decimal" aria-label={`Valor da forma ${i + 1}`} value={f.valor} onChange={(e) => setFormasDespesa((l) => l.map((x, j) => (j === i ? { ...x, valor: e.target.value } : x)))} placeholder={formasDespesa.length === 1 ? "Valor total" : "0,00"} />
+                      <Button type="button" variant="ghost" size="icon" disabled={formasDespesa.length === 1} aria-label={`Remover forma ${i + 1}`} onClick={() => setFormasDespesa((l) => l.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
+                    </div>
+                  ))}
+                  {formasDespesa.length > 1 && <p className="text-xs text-muted-foreground">Soma das formas: {brl(formasDespesa.reduce((t, f) => t + (Number.isFinite(lerValor(f.valor)) ? lerValor(f.valor) : 0), 0))}</p>}
+                </div>
                 <Button type="submit" disabled={salvandoDespesa}><Plus className="size-4" />{salvandoDespesa ? "Salvando…" : "Registrar despesa"}</Button>
               </form>
             </CardContent>
           </Card>
           <Card className="shadow-[var(--shadow-card)]">
             <CardHeader><CardTitle className="text-base">Despesas exclusivas</CardTitle><CardDescription>{despesas.length} lançamentos · total histórico {brl(despesas.reduce((total, despesa) => total + despesa.valor, 0))}</CardDescription></CardHeader>
-            <CardContent>{despesas.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Nenhuma despesa exclusiva registrada.</p> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Descrição</TableHead><TableHead>Categoria</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="w-12"><span className="sr-only">Ações</span></TableHead></TableRow></TableHeader><TableBody>{despesas.map((despesa) => <TableRow key={despesa.id}><TableCell className="whitespace-nowrap">{dataBR(despesa.data)}</TableCell><TableCell className="font-medium">{despesa.descricao}</TableCell><TableCell><Badge variant="secondary">{despesa.categoria}</Badge></TableCell><TableCell className="text-right tabular-nums">{brl(despesa.valor)}</TableCell><TableCell><ConfirmarExclusao titulo="Excluir despesa da Sub-Loja?" descricao={`${despesa.descricao} será removida do resultado da Sub-Loja.`} onConfirmar={() => removerDespesa(despesa.id)}><Button variant="ghost" size="icon" aria-label={`Excluir ${despesa.descricao}`}><Trash2 className="size-4 text-destructive" /></Button></ConfirmarExclusao></TableCell></TableRow>)}</TableBody></Table></div>}</CardContent>
+            <CardContent>{despesas.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Nenhuma despesa exclusiva registrada.</p> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Descrição</TableHead><TableHead>Categoria</TableHead><TableHead>Pagamento</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="w-12"><span className="sr-only">Ações</span></TableHead></TableRow></TableHeader><TableBody>{despesas.map((despesa) => <TableRow key={despesa.id}><TableCell className="whitespace-nowrap">{dataBR(despesa.data)}</TableCell><TableCell className="font-medium">{despesa.descricao}</TableCell><TableCell><Badge variant="secondary">{despesa.categoria}</Badge></TableCell><TableCell className="text-sm">{despesa.pagamentos.length === 0 ? "—" : despesa.pagamentos.map((p) => despesa.pagamentos.length > 1 ? `${p.forma} ${brl(p.valor)}` : p.forma).join(" + ")}</TableCell><TableCell className="text-right tabular-nums">{brl(despesa.valor)}</TableCell><TableCell><ConfirmarExclusao titulo="Excluir despesa da Sub-Loja?" descricao={`${despesa.descricao} será removida do resultado da Sub-Loja.`} onConfirmar={() => removerDespesa(despesa.id)}><Button variant="ghost" size="icon" aria-label={`Excluir ${despesa.descricao}`}><Trash2 className="size-4 text-destructive" /></Button></ConfirmarExclusao></TableCell></TableRow>)}</TableBody></Table></div>}</CardContent>
           </Card>
         </TabsContent>
 
