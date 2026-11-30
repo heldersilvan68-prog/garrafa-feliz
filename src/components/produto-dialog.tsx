@@ -26,6 +26,7 @@ import {
 import { SelectComCadastro } from "@/components/select-com-cadastro";
 import { ProdutoFoto } from "@/components/produto-foto";
 import { useEstoque } from "@/context/estoque";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { arquivoParaMiniatura } from "@/lib/imagem";
 import {
   CATEGORIAS_SUGERIDAS,
@@ -174,7 +175,7 @@ export function ProdutoDialog({
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="flex max-h-[92vh] w-[95vw] flex-col gap-0 p-0 sm:max-w-6xl">
+      <DialogContent className="flex max-h-[92vh] w-[95vw] flex-col gap-0 p-0 sm:max-w-4xl">
         <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle>{produto ? "Editar Produto" : "Novo Produto"}</DialogTitle>
           <DialogDescription>
@@ -182,10 +183,17 @@ export function ProdutoDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid flex-1 gap-4 overflow-y-auto px-6 py-4 lg:grid-cols-2">
-          <div className="grid content-start gap-4">
-          <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Dados gerais e identificação</h3>
+        <Tabs defaultValue="gerais" className="flex min-h-0 flex-1 flex-col gap-0">
+          <TabsList className="mx-6 mt-4 flex h-auto shrink-0 flex-wrap justify-start gap-1 p-1">
+            <TabsTrigger value="gerais">Dados gerais</TabsTrigger>
+            <TabsTrigger value="estoque">Estoque e embalagem</TabsTrigger>
+            <TabsTrigger value="preco">Precificação</TabsTrigger>
+            <TabsTrigger value="promo">Promoção / Atacado</TabsTrigger>
+            <TabsTrigger value="modalidades">Modalidades</TabsTrigger>
+          </TabsList>
+        <div className="min-h-[420px] flex-1 overflow-y-auto px-6 py-4">
+          <TabsContent value="gerais" className="mt-0">
+            <h3 className="mb-3 text-sm font-semibold">Dados gerais e identificação</h3>
             <div className="grid gap-4">
           <Campo label="Nome do produto" htmlFor="nome">
             <Input
@@ -328,9 +336,9 @@ export function ProdutoDialog({
             </div>
           )}
             </div>
-          </section>
-          <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Estoque e embalagem</h3>
+          </TabsContent>
+          <TabsContent value="estoque" className="mt-0">
+            <h3 className="mb-3 text-sm font-semibold">Estoque e embalagem</h3>
             <div className="grid gap-4">
           <div>
             <p className="text-sm font-medium">Fardo / caixa</p>
@@ -395,11 +403,9 @@ export function ProdutoDialog({
           </div>
 
             </div>
-          </section>
-          </div>
-          <div className="grid content-start gap-4">
-          <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Precificação inteligente</h3>
+          </TabsContent>
+          <TabsContent value="preco" className="mt-0">
+            <h3 className="mb-3 text-sm font-semibold">Precificação inteligente</h3>
             <div className="grid gap-4">
           <div>
             
@@ -473,9 +479,9 @@ export function ProdutoDialog({
             />
           </Campo>
             </div>
-          </section>
-          <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Promoção / Tabela de atacado</h3>
+          </TabsContent>
+          <TabsContent value="promo" className="mt-0">
+            <h3 className="mb-3 text-sm font-semibold">Promoção / Tabela de atacado</h3>
             <div className="grid gap-4">
           <div>
             
@@ -508,9 +514,9 @@ export function ProdutoDialog({
             )}
           </div>
             </div>
-          </section>
-          </div>
-          <div className="rounded-xl border border-border bg-card p-4 lg:col-span-2">
+          </TabsContent>
+          <TabsContent value="modalidades" className="mt-0">
+          <div>
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium">Modalidades / Opções do produto</p>
@@ -650,7 +656,9 @@ export function ProdutoDialog({
               ))}
             </div>
           </div>
+          </TabsContent>
         </div>
+        </Tabs>
 
         <DialogFooter className="shrink-0 border-t border-border bg-background px-6 py-4">
           <Button variant="outline" onClick={() => setAberto(false)}>
