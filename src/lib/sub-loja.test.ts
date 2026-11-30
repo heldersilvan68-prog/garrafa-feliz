@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const expect = (actual: unknown) => ({
   toBe: (expected: unknown) => assert.equal(actual, expected),
 });
-import { analisarSubLoja, fluxoCaixaSubLoja, calcularCmvItem, pedidosLojaPrincipal, type DespesaSubLoja } from "@/lib/sub-loja";
+import { analisarSubLoja, fluxoCaixaSubLoja, rankingProdutosSubLoja, calcularCmvItem, pedidosLojaPrincipal, type DespesaSubLoja } from "@/lib/sub-loja";
 import type { Pedido } from "@/lib/pedidos";
 import type { Produto } from "@/lib/erp";
 
@@ -95,5 +95,13 @@ describe("Sub-Loja", () => {
     expect(fluxo.saldo).toBe(11);
     expect(fluxo.porForma.find((f) => f.forma === "PIX")?.saldo).toBe(15);
     expect(fluxo.movimentos[0]?.saldo).toBe(11);
+  });
+
+  it("ranking soma quantidade, faturamento e lucro só dos produtos da Sub-Loja", () => {
+    const r = rankingProdutosSubLoja(faixa, [venda(), venda({ id: "p2", numero: 43 })], produtos);
+    expect(r.length).toBe(1);
+    expect(r[0]?.quantidade).toBe(4);
+    expect(r[0]?.faturamento).toBe(80);
+    expect(r[0]?.lucro).toBe(60);
   });
 });

@@ -55,7 +55,7 @@ import { useSubLoja } from "@/context/sub-loja";
 import { brl } from "@/lib/erp";
 import { dataBR } from "@/lib/despesas";
 import { isoLocal, rotuloFaixa } from "@/lib/periodo";
-import { analisarSubLoja, fluxoCaixaSubLoja, type ResumoSubLoja } from "@/lib/sub-loja";
+import { analisarSubLoja, fluxoCaixaSubLoja, rankingProdutosSubLoja, type ResumoSubLoja } from "@/lib/sub-loja";
 
 export const Route = createFileRoute("/_authenticated/sub-loja")({
   head: () => ({
@@ -179,6 +179,10 @@ function SubLojaPage() {
     () => analisarSubLoja(periodo.faixa, pedidos, produtos, despesas),
     [periodo.faixa, pedidos, produtos, despesas],
   );
+  const ranking = useMemo(
+    () => rankingProdutosSubLoja(periodo.faixa, pedidos, produtos),
+    [periodo.faixa, pedidos, produtos],
+  );
   const fluxo = useMemo(
     () => fluxoCaixaSubLoja(periodo.faixa, pedidos, produtos, despesas),
     [periodo.faixa, pedidos, produtos, despesas],
@@ -268,6 +272,7 @@ function SubLojaPage() {
           <TabsTrigger value="caixa" className="gap-2 py-2.5"><WalletCards className="size-4" />Caixa do dia</TabsTrigger>
           <TabsTrigger value="historico" className="gap-2 py-2.5"><History className="size-4" />Fechamentos</TabsTrigger>
           <TabsTrigger value="fluxo" className="gap-2 py-2.5"><Banknote className="size-4" />Caixa</TabsTrigger>
+          <TabsTrigger value="ranking" className="gap-2 py-2.5"><ShoppingBag className="size-4" />Mais vendidos</TabsTrigger>
           <TabsTrigger value="despesas" className="gap-2 py-2.5"><Receipt className="size-4" />Despesas</TabsTrigger>
           <TabsTrigger value="dre" className="gap-2 py-2.5"><TrendingUp className="size-4" />DRE e pedidos</TabsTrigger>
         </TabsList>
@@ -327,6 +332,11 @@ function SubLojaPage() {
           </div>
           <Card className="shadow-[var(--shadow-card)]"><CardHeader><CardTitle className="text-base">Saldo por forma de pagamento</CardTitle></CardHeader><CardContent>{fluxo.porForma.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Sem movimentações no período.</p> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Forma</TableHead><TableHead className="text-right">Entradas</TableHead><TableHead className="text-right">Saídas</TableHead><TableHead className="text-right">Saldo</TableHead></TableRow></TableHeader><TableBody>{fluxo.porForma.map((f) => <TableRow key={f.forma}><TableCell className="font-medium">{f.forma}</TableCell><TableCell className="text-right text-success">{brl(f.entradas)}</TableCell><TableCell className="text-right text-destructive">{brl(f.saidas)}</TableCell><TableCell className={`text-right font-medium ${f.saldo < 0 ? "text-destructive" : ""}`}>{brl(f.saldo)}</TableCell></TableRow>)}</TableBody></Table></div>}</CardContent></Card>
           <Card className="shadow-[var(--shadow-card)]"><CardHeader><CardTitle className="text-base">Movimentações</CardTitle><CardDescription>Mais recentes primeiro, com o saldo acumulado após cada lançamento.</CardDescription></CardHeader><CardContent>{fluxo.movimentos.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Sem movimentações no período.</p> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead>Forma</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="text-right">Saldo</TableHead></TableRow></TableHeader><TableBody>{fluxo.movimentos.map((m) => <TableRow key={m.id}><TableCell className="whitespace-nowrap">{dataBR(m.data.slice(0, 10))}</TableCell><TableCell><Badge variant={m.tipo === "entrada" ? "secondary" : "destructive"}>{m.tipo === "entrada" ? "Entrada" : "Saída"}</Badge></TableCell><TableCell className="font-medium">{m.descricao}</TableCell><TableCell>{m.forma}</TableCell><TableCell className={`text-right tabular-nums ${m.tipo === "entrada" ? "text-success" : "text-destructive"}`}>{m.tipo === "entrada" ? "+" : "−"}{brl(m.valor)}</TableCell><TableCell className="text-right tabular-nums">{brl(m.saldo)}</TableCell></TableRow>)}</TableBody></Table></div>}</CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="ranking" className="mt-5 space-y-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="text-lg font-semibold">Produtos mais vendidos</h2><p className="text-sm text-muted-foreground">{rotuloFaixa(periodo.faixa)}</p></div><FiltroPeriodo estado={periodo} /></div>
+          <Card className="shadow-[var(--shadow-card)]"><CardContent className="pt-6">{ranking.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma venda da Sub-Loja no período.</p> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead className="w-12">#</TableHead><TableHead>Produto</TableHead><TableHead className="text-right">Qtd. vendida</TableHead><TableHead className="text-right">Faturamento</TableHead><TableHead className="text-right">Custo (CMV)</TableHead><TableHead className="text-right">Lucro</TableHead><TableHead className="text-right">Margem</TableHead></TableRow></TableHeader><TableBody>{ranking.map((r, i) => <TableRow key={r.produtoId}><TableCell className="font-semibold">{i + 1}º</TableCell><TableCell className="font-medium">{r.nome}</TableCell><TableCell className="text-right tabular-nums">{r.quantidade.toLocaleString("pt-BR")}</TableCell><TableCell className="text-right tabular-nums">{brl(r.faturamento)}</TableCell><TableCell className="text-right tabular-nums text-muted-foreground">{brl(r.cmv)}</TableCell><TableCell className={`text-right tabular-nums font-medium ${r.lucro < 0 ? "text-destructive" : "text-success"}`}>{brl(r.lucro)}</TableCell><TableCell className="text-right tabular-nums">{r.faturamento > 0 ? `${((r.lucro / r.faturamento) * 100).toFixed(1).replace(".", ",")}%` : "—"}</TableCell></TableRow>)}</TableBody></Table></div>}</CardContent></Card>
         </TabsContent>
 
         <TabsContent value="despesas" className="mt-5 grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">

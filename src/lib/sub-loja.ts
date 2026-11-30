@@ -283,3 +283,35 @@ export function fluxoCaixaSubLoja(
     movimentos: movimentos.reverse(),
   };
 }
+
+export type RankingProdutoSubLoja = {
+  produtoId: string;
+  nome: string;
+  quantidade: number;
+  faturamento: number;
+  cmv: number;
+  lucro: number;
+};
+
+/** Ranking por produto da Sub-Loja; faturamento segue o rateio do total do pedido (descontos incluídos). */
+export function rankingProdutosSubLoja(faixa: Faixa, pedidos: Pedido[], produtos: Produto[]): RankingProdutoSubLoja[] {
+  const mapa = new Map<string, RankingProdutoSubLoja>();
+  for (const pedido of pedidos) {
+    if (!pedidoRealizado(pedido) || !dentroFaixa(pedido.criadoEm, faixa)) continue;
+    const bruto = pedido.itens.reduce((t, i) => t + totalItemPedido(i), 0);
+    if (bruto <= 0) continue;
+    const fator = pedido.total / bruto;
+    for (const item of pedido.itens) {
+      if (!itemPertenceSubLoja(item, produtos)) continue;
+      const chave = item.produtoId || item.nome;
+      const linha = mapa.get(chave) ?? { produtoId: chave, nome: produtos.find((p) => p.id === item.produtoId)?.nome ?? item.nome, quantidade: 0, faturamento: 0, cmv: 0, lucro: 0 };
+      linha.quantidade += item.qtd;
+      linha.faturamento += totalItemPedido(item) * fator;
+      linha.cmv += calcularCmvItem(item, produtos);
+      mapa.set(chave, linha);
+    }
+  }
+  return [...mapa.values()]
+    .map((l) => ({ ...l, quantidade: centavos(l.quantidade), faturamento: centavos(l.faturamento), cmv: centavos(l.cmv), lucro: centavos(l.faturamento - l.cmv) }))
+    .sort((a, b) => b.quantidade - a.quantidade || b.faturamento - a.faturamento);
+}
