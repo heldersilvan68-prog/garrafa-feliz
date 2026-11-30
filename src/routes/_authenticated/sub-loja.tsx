@@ -66,7 +66,7 @@ export const Route = createFileRoute("/_authenticated/sub-loja")({
         content:
           "Gestão independente da Sub-Loja com vendas por forma de pagamento, despesas exclusivas, fechamentos diários, lucro e pedidos.",
       },
-      { property: "og:title", content: "Sub-Loja / Módulo Interno | AquaERP" },
+      { property: "og:title", content: "Sub-Loja | AquaERP" },
       {
         property: "og:description",
         content: "Acompanhe o resultado e os fechamentos da operação secundária sem alterar o caixa principal.",
@@ -245,7 +245,7 @@ function SubLojaPage() {
           <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-primary">
             <Store className="size-4" /> Operação secundária
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Sub-Loja / Módulo Interno</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Sub-Loja</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Vendas, despesas e resultado separados, usando o mesmo PDV da loja principal.
           </p>

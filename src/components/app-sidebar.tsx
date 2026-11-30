@@ -5,7 +5,6 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   Droplets,
   Activity,
-  MessagesSquare,
   FileBarChart,
   Truck,
 
@@ -42,7 +41,7 @@ const grupos = [
     itens: [
       { titulo: "Dashboard Geral", url: "/", icon: LayoutDashboard },
       { titulo: "Desempenho", url: "/desempenho", icon: Activity },
-      { titulo: "Assistente IA", url: "/assistente", icon: MessagesSquare },
+      { titulo: "Sub-Loja", url: "/sub-loja", icon: Store },
     ],
   },
   {
@@ -64,7 +63,6 @@ const grupos = [
       { titulo: "Despesas", url: "/despesas", icon: Receipt },
       { titulo: "Comissões", url: "/comissoes", icon: HandCoins },
       { titulo: "Relatórios", url: "/relatorios", icon: FileBarChart },
-      { titulo: "Sub-Loja / Módulo Interno", url: "/sub-loja", icon: Store },
     ],
   },
   {
