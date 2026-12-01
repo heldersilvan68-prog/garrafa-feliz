@@ -130,7 +130,7 @@ function RelatoriosPage() {
       cancelados: filtrados.filter((p) => p.status === "cancelado"),
       porForma,
       totalTaxas: porForma.reduce((s, f) => s + f.taxaValor, 0),
-      ranking: maisVendidos(validos),
+      ranking: maisVendidos(validos, produtos),
       despesasFaixa,
       despesasPendentes: despesasFaixa
         .filter((d) => d.status === "Pendente")
@@ -138,7 +138,7 @@ function RelatoriosPage() {
       fiadoPeriodo: validos.reduce((s, p) => s + (p.valorFiado ?? 0), 0),
       vaziosRecolhidos: validos.reduce((s, p) => s + p.vaziosRecolhidos, 0),
     };
-  }, [filtrados, formasFiltro, taxaDe, despesas, faixa]);
+  }, [filtrados, formasFiltro, taxaDe, despesas, faixa, produtos]);
   const {
     validos, faturado, ticket, cancelados, porForma, totalTaxas, ranking,
     despesasFaixa, despesasPendentes, fiadoPeriodo, vaziosRecolhidos,
@@ -442,7 +442,7 @@ function RelatoriosPage() {
             <CardHeader className="flex flex-row items-center justify-between pb-3">
               <div>
                 <CardTitle className="text-base">Produtos mais vendidos</CardTitle>
-                <CardDescription>Quantidade e faturamento por item.</CardDescription>
+                <CardDescription>Inclui componentes das modalidades; faturamento rateado pelos preços cadastrados.</CardDescription>
               </div>
               <Button
                 variant="outline"
@@ -479,7 +479,7 @@ function RelatoriosPage() {
                   </TableHeader>
                   <TableBody>
                     {ranking.map((r) => (
-                      <TableRow key={r.nome}>
+                      <TableRow key={r.produtoId || r.nome}>
                         <TableCell className="font-medium">{r.nome}</TableCell>
                         <TableCell>{rotuloQuantidadeProduto(r.qtd, produtosPorId.get(r.produtoId))}</TableCell>
                         <TableCell className="text-right">{brl(r.valor)}</TableCell>

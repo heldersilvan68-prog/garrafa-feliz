@@ -86,3 +86,7 @@
 - [x] Selecionar NF-e para CNPJ fiscal e NFC-e para CPF ou cliente padrão
 - [x] Carregar destinatário completo, itens, preços comerciais exatos e desconto
 - [x] Testar regras e conferir o atalho em venda concluída e recarregamento da nota
+
+# Vasilhames nos relatórios gerenciais
+- [x] Somar componentes de vendas completas no ranking e ratear faturamento sem duplicação
+- [x] Testar quantidades e conferir relatório e baixas reais de patrimônio sem alterar estoque
