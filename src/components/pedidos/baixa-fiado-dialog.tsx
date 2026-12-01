@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useDialogControlado, type DialogControlado } from "@/hooks/use-dialog-controlado";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,8 +33,8 @@ import { isoLocal } from "@/lib/periodo";
 /** Venda emitida hoje (fuso da Bahia): baixa converte a forma de pagamento. */
 const ehDeHoje = (p: Pedido) => isoLocal(p.criadoEm) === hojeISO();
 
-type Props = {
-  children: ReactNode;
+type Props = DialogControlado & {
+  children?: ReactNode;
   /** Baixa de um pedido fiado específico. */
   pedido?: Pedido;
   /** Baixa de valor avulso do saldo do cliente. */
@@ -42,7 +43,7 @@ type Props = {
   onConcluido?: () => void;
 };
 
-export function BaixaFiadoDialog({ children, pedido, cliente, saldo, onConcluido }: Props) {
+export function BaixaFiadoDialog({ children, pedido, cliente, saldo, onConcluido, ...controle }: Props) {
   const { darBaixa, pedidos } = usePedidos();
   const { registrarMovimento, caixaAberto, caixas } = useCaixa();
   const [enviando, setEnviando] = useState(false);
@@ -50,12 +51,9 @@ export function BaixaFiadoDialog({ children, pedido, cliente, saldo, onConcluido
 
   const totalPedido = pedido ? (pedido.valorFiado > 0 ? pedido.valorFiado : pedido.total) : 0;
   const valorPadrao = pedido ? totalPedido : Math.max(0, saldo ?? 0);
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useDialogControlado(controle);
   const [forma, setForma] = useState<FormaPagamento>("PIX");
-  const [valor, setValor] = useState(String(valorPadrao.toFixed(2)));
-
   const nome = pedido?.clienteNome ?? cliente?.nome ?? "cliente";
-  const valorNum = Number(valor.replace(",", ".")) || 0;
 
   // Estado atual do pedido (evita usar uma cópia desatualizada).
   const pedidoAtual = pedido ? (pedidos.find((p) => p.id === pedido.id) ?? pedido) : undefined;
@@ -68,6 +66,8 @@ export function BaixaFiadoDialog({ children, pedido, cliente, saldo, onConcluido
     : 0;
   const quitado = !!pedidoAtual && (!fiadoEmAberto(pedidoAtual) || jaRecebido >= totalPedido - 0.009);
   const restantePedido = Math.max(0, Math.round((totalPedido - jaRecebido) * 100) / 100);
+  const [valor, setValor] = useState(String((pedido ? restantePedido : valorPadrao).toFixed(2)));
+  const valorNum = Number(valor.replace(",", ".")) || 0;
 
   const confirmar = () => {
     if (enviando) return;
@@ -159,7 +159,7 @@ export function BaixaFiadoDialog({ children, pedido, cliente, saldo, onConcluido
         if (o) setValor(String((pedido ? restantePedido : valorPadrao).toFixed(2)));
       }}
     >
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>

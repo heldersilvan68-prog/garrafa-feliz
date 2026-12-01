@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { useDialogControlado, type DialogControlado } from "@/hooks/use-dialog-controlado";
 import { Link } from "@tanstack/react-router";
 import { Bike, Clock, FileText, MapPin, Package, Recycle, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -40,11 +41,12 @@ const dataHora = (iso: string) =>
 export function DetalhesPedidoDialog({
   pedido,
   children,
+  ...controle
 }: {
   pedido: Pedido;
-  children: ReactNode;
-}) {
-  const [aberto, setAberto] = useState(false);
+  children?: ReactNode;
+} & DialogControlado) {
+  const [aberto, setAberto] = useDialogControlado(controle);
   const { produtos } = useEstoque();
   const produtosPorId = new Map(produtos.map((p) => [p.id, p]));
   const parcelas = parcelasDe(pedido);
@@ -65,7 +67,7 @@ export function DetalhesPedidoDialog({
 
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent className="max-h-[92vh] rounded-3xl sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">

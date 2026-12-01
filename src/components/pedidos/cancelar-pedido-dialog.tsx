@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useDialogControlado, type DialogControlado } from "@/hooks/use-dialog-controlado";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,17 +29,18 @@ import { useQueryClient } from "@tanstack/react-query";
 export function CancelarPedidoDialog({
   pedido,
   children,
+  ...controle
 }: {
   pedido: Pedido;
-  children: ReactNode;
-}) {
+  children?: ReactNode;
+} & DialogControlado) {
   const { cancelar, pedidos } = usePedidos();
   const { estornarVenda, produtos } = useEstoque();
   const { definirDivida, ajustarVasilhames, ajustarVales, ajustarCredito, removerCompraPorPedido } = useClientes();
   useDespesas();
   const { caixaAberto, registrarMovimento } = useCaixa();
   const qc = useQueryClient();
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useDialogControlado(controle);
   const [motivo, setMotivo] = useState(MOTIVOS_CANCELAMENTO[0]!);
   const [obs, setObs] = useState("");
   const [processando, setProcessando] = useState(false);
@@ -160,7 +162,7 @@ export function CancelarPedidoDialog({
 
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Cancelar pedido #{pedido.numero}</DialogTitle>

@@ -90,3 +90,8 @@
 # Vasilhames nos relatórios gerenciais
 - [x] Somar componentes de vendas completas no ranking e ratear faturamento sem duplicação
 - [x] Testar quantidades e conferir relatório e baixas reais de patrimônio sem alterar estoque
+
+# Velocidade da tela de Vendas
+- [x] Medir carregamento, pesquisa e abertura de vendas com dados reais
+- [x] Reduzir trabalho de janelas fechadas e recálculos repetidos sem mudar regras financeiras
+- [x] Validar ganho de desempenho, filtros e ações no computador e celular

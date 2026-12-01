@@ -31,3 +31,5 @@
 - Prepare sale invoices through `prepararNotaDoPedido` after orders and clients load; select the model from the fiscal CNPJ and preserve commercial prices without per-unit rounding so every entry point shares the same recipient and item mapping.
 - Client CSV exports use a pure row mapper and the shared download utility, with formula-safe text, to keep exports testable and spreadsheet-safe.
 - Management best-seller rankings expand historical item compositions through the existing stock helper and allocate each sale line's revenue by registered component prices, preserving cents without writing stock or asset balances.
+- Sales cards render no per-record dialog instances; mount only the selected action with controlled shared dialogs and restore trigger focus on close, while indexing search text and grouping filter counts once per data change to avoid repeated work during typing.
+- Keep commission reads separate from cash-session reads under the cash invalidation prefix, and enable commission and Sub-Loja expense/closing queries only in their consuming routes so unrelated navigation does not trigger these historical reads.

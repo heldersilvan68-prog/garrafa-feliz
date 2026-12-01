@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useDialogControlado, type DialogControlado } from "@/hooks/use-dialog-controlado";
 import { ProdutoFoto } from "@/components/produto-foto";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -48,16 +49,17 @@ type Parcela = { forma: FormaPagamento; valor: string };
 export function EditarPedidoDialog({
   pedido,
   children,
+  ...controle
 }: {
   pedido: Pedido;
-  children: ReactNode;
-}) {
+  children?: ReactNode;
+} & DialogControlado) {
   const { produtos } = useEstoque();
   const { atualizar, pedidos } = usePedidos();
   const { clientes, definirDivida, ajustarCredito, ajustarVasilhames, ajustarVales } = useClientes();
   const { opcoes } = useEntregadores();
 
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useDialogControlado(controle);
   const [salvando, setSalvando] = useState(false);
   const [carrinho, setCarrinho] = useState<Record<string, number>>({});
   const [precos, setPrecos] = useState<Record<string, string>>({});
@@ -281,7 +283,7 @@ export function EditarPedidoDialog({
 
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent className="max-h-[92vh] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Editar pedido #{pedido.numero}</DialogTitle>

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bike,
   CheckCircle2,
@@ -33,12 +33,12 @@ import { useClientes } from "@/context/clientes";
 import { usePeriodo } from "@/hooks/use-periodo";
 import { dentroFaixa } from "@/lib/periodo";
 import { brl } from "@/lib/erp";
+import { agruparVendas, indexarBuscaVendas, pesquisarVendas, type FiltroFormaVenda } from "@/lib/pedidos-listagem";
 
 import {
   STATUS_PEDIDO_LABEL,
   acaoStatusLabel,
   fiadoEmAberto,
-  parcelasDe,
   proximoStatus,
   reciboWhatsApp,
   resumoItens,
@@ -71,14 +71,8 @@ export const Route = createFileRoute("/_authenticated/pedidos")({
 });
 
 type Filtro = "todos" | StatusPedido | "por-forma";
-type FiltroForma = "especie" | "pix" | "cartao" | "fiado";
-
-const FORMAS_GRUPO: Record<FiltroForma, string[]> = {
-  especie: ["Dinheiro"],
-  pix: ["PIX"],
-  cartao: ["Débito", "Crédito"],
-  fiado: ["Fiado"],
-};
+type FiltroForma = FiltroFormaVenda;
+type AcaoPedido = "detalhes" | "editar" | "cancelar" | "excluir" | "baixa";
 
 const STATUS_BADGE: Record<StatusPedido, "default" | "secondary" | "destructive" | "outline"> = {
   pendente: "secondary",
@@ -87,37 +81,26 @@ const STATUS_BADGE: Record<StatusPedido, "default" | "secondary" | "destructive"
   cancelado: "destructive",
 };
 
-const normalizarBusca = (valor: string) =>
-  valor
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("pt-BR")
-    .trim();
-
-const pedidoCorrespondeBusca = (pedido: Pedido, termo: string, codigoCliente?: string) => {
-  const busca = normalizarBusca(termo).replace(/^#/, "");
-  if (!busca) return true;
-
-  return [
-    String(pedido.numero),
-    pedido.clienteNome,
-    pedido.entregador,
-    pedido.enderecoEntrega,
-    pedido.endereco,
-    codigoCliente,
-  ].some((valor) => normalizarBusca(valor ?? "").includes(busca));
-};
-
-const PedidoCard = memo(function PedidoCard({ pedido, produtos }: { pedido: Pedido; produtos: ReturnType<typeof useEstoque>["produtos"] }) {
-  const { alterarStatus } = usePedidos();
+const PedidoCard = memo(function PedidoCard({ pedido, produtos, onAcao, onAvancar }: {
+  pedido: Pedido;
+  produtos: ReturnType<typeof useEstoque>["produtos"];
+  onAcao: (pedido: Pedido, acao: AcaoPedido, origem: HTMLElement) => void;
+  onAvancar: (pedido: Pedido, status: StatusPedido) => void;
+}) {
   const avancar = proximoStatus(pedido.status);
 
   return (
     <Card>
-      <DetalhesPedidoDialog pedido={pedido}>
         <CardHeader
           role="button"
           tabIndex={0}
+          onClick={(evento) => onAcao(pedido, "detalhes", evento.currentTarget)}
+          onKeyDown={(evento) => {
+            if (evento.key !== "Enter" && evento.key !== " ") return;
+            evento.preventDefault();
+            evento.stopPropagation();
+            onAcao(pedido, "detalhes", evento.currentTarget);
+          }}
           className="flex cursor-pointer flex-row flex-wrap items-start justify-between gap-2 pb-3 transition-colors hover:bg-muted/40"
         >
         <div className="min-w-0">
@@ -138,13 +121,10 @@ const PedidoCard = memo(function PedidoCard({ pedido, produtos }: { pedido: Pedi
           </Badge>
         </div>
         </CardHeader>
-      </DetalhesPedidoDialog>
       <CardContent className="flex flex-col gap-3">
-        <DetalhesPedidoDialog pedido={pedido}>
-          <p className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+          <p onClick={(evento) => onAcao(pedido, "detalhes", evento.currentTarget)} className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
              {resumoItens(pedido.itens, produtos)}
           </p>
-        </DetalhesPedidoDialog>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
             <Bike className="size-3.5" /> {pedido.entregador}
@@ -180,27 +160,22 @@ const PedidoCard = memo(function PedidoCard({ pedido, produtos }: { pedido: Pedi
               </a>
             </Button>
             {fiadoEmAberto(pedido) && (
-              <BaixaFiadoDialog pedido={pedido}>
-                <Button size="sm" variant="outline" className="text-success">
+                <Button size="sm" variant="outline" className="text-success" onClick={(evento) => onAcao(pedido, "baixa", evento.currentTarget)}>
                   <BadgeDollarSign className="size-4" />
                   Dar Baixa / Pago
                 </Button>
-              </BaixaFiadoDialog>
             )}
             {pedido.status !== "concluido" && pedido.status !== "cancelado" && (
-              <EditarPedidoDialog pedido={pedido}>
-                <Button size="sm" variant="outline">
+                <Button size="sm" variant="outline" onClick={(evento) => onAcao(pedido, "editar", evento.currentTarget)}>
                   <Pencil className="size-4" />
                   Editar
                 </Button>
-              </EditarPedidoDialog>
             )}
             {avancar && (
               <Button
                 size="sm"
                 onClick={() => {
-                  alterarStatus(pedido.id, avancar);
-                  toast.success(`Pedido #${pedido.numero}: ${STATUS_PEDIDO_LABEL[avancar]}`);
+                  onAvancar(pedido, avancar);
                 }}
               >
                 {avancar === "em-rota" ? (
@@ -212,18 +187,14 @@ const PedidoCard = memo(function PedidoCard({ pedido, produtos }: { pedido: Pedi
               </Button>
             )}
             {pedido.status !== "cancelado" && (
-              <CancelarPedidoDialog pedido={pedido}>
-                <Button size="sm" variant="ghost">
+                <Button size="sm" variant="ghost" onClick={(evento) => onAcao(pedido, "cancelar", evento.currentTarget)}>
                   <XCircle className="size-4" />
                   Cancelar
                 </Button>
-              </CancelarPedidoDialog>
             )}
-            <ExcluirPedidoDialog pedido={pedido}>
-              <Button size="sm" variant="ghost" className="text-destructive" aria-label={`Excluir venda #${pedido.numero}`}>
+              <Button size="sm" variant="ghost" className="text-destructive" aria-label={`Excluir venda #${pedido.numero}`} onClick={(evento) => onAcao(pedido, "excluir", evento.currentTarget)}>
                 <Trash2 className="size-4" /> Excluir
               </Button>
-            </ExcluirPedidoDialog>
           </div>
         </div>
       </CardContent>
@@ -232,12 +203,30 @@ const PedidoCard = memo(function PedidoCard({ pedido, produtos }: { pedido: Pedi
 });
 
 function PedidosPage() {
-  const { pedidos } = usePedidos();
+  const { pedidos, alterarStatus } = usePedidos();
   const { produtos } = useEstoque();
   const { clientes } = useClientes();
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [filtroForma, setFiltroForma] = useState<FiltroForma>("especie");
   const [busca, setBusca] = useState("");
+  const buscaAdiada = useDeferredValue(busca);
+  const [acaoAberta, setAcaoAberta] = useState<{ pedidoId: string; acao: AcaoPedido } | null>(null);
+  const origemAcao = useRef<HTMLElement | null>(null);
+  const abrirAcao = useCallback((pedido: Pedido, acao: AcaoPedido, origem: HTMLElement) => {
+    origemAcao.current = origem;
+    setAcaoAberta({ pedidoId: pedido.id, acao });
+  }, []);
+  const fecharAcao = useCallback((aberto: boolean) => {
+    if (aberto) return;
+    setAcaoAberta(null);
+    requestAnimationFrame(() => {
+      if (origemAcao.current?.isConnected) origemAcao.current.focus();
+    });
+  }, []);
+  const avancarPedido = useCallback((pedido: Pedido, status: StatusPedido) => {
+    alterarStatus(pedido.id, status);
+    toast.success(`Pedido #${pedido.numero}: ${STATUS_PEDIDO_LABEL[status]}`);
+  }, [alterarStatus]);
   const [limiteVisivel, setLimiteVisivel] = useState(50);
   const periodo = usePeriodo("hoje");
 
@@ -250,32 +239,27 @@ function PedidosPage() {
     () => new Map(clientes.map((c) => [c.id, String(c.codigo ?? "")])),
     [clientes],
   );
-
-  const pesquisados = useMemo(
-    () =>
-      doPeriodo.filter((pedido) =>
-        pedidoCorrespondeBusca(pedido, busca, codigoPorCliente.get(pedido.clienteId)),
-      ),
-    [busca, doPeriodo, codigoPorCliente],
+  const indiceBusca = useMemo(
+    () => indexarBuscaVendas(doPeriodo, codigoPorCliente),
+    [doPeriodo, codigoPorCliente],
   );
 
-  const porForma = (forma: FiltroForma) =>
-    pesquisados.filter(
-      (p) =>
-        p.status !== "cancelado" &&
-        parcelasDe(p).some((x) => FORMAS_GRUPO[forma].includes(x.forma)),
-    );
+  const pesquisados = useMemo(
+    () => pesquisarVendas(doPeriodo, indiceBusca, buscaAdiada),
+    [buscaAdiada, doPeriodo, indiceBusca],
+  );
+  const grupos = useMemo(() => agruparVendas(pesquisados), [pesquisados]);
+  const porForma = (forma: FiltroForma) => grupos.formas[forma];
 
   const lista = useMemo(() => {
     if (filtro === "todos") return pesquisados;
-    if (filtro === "por-forma") return porForma(filtroForma);
-    return pesquisados.filter((p) => p.status === filtro);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtro, filtroForma, pesquisados]);
+    if (filtro === "por-forma") return grupos.formas[filtroForma];
+    return grupos.status[filtro];
+  }, [filtro, filtroForma, pesquisados, grupos]);
 
   useEffect(
     () => setLimiteVisivel(50),
-    [busca, filtro, filtroForma, periodo.faixa.inicio, periodo.faixa.fim],
+    [buscaAdiada, filtro, filtroForma, periodo.faixa.inicio, periodo.faixa.fim],
   );
 
   const listaVisivel = useMemo(() => lista.slice(0, limiteVisivel), [lista, limiteVisivel]);
@@ -283,12 +267,14 @@ function PedidosPage() {
   const contar = (s: Filtro) => {
     if (s === "todos") return pesquisados.length;
     if (s === "por-forma") return porForma(filtroForma).length;
-    return pesquisados.filter((p) => p.status === s).length;
+    return grupos.status[s].length;
   };
 
-  const faturamento = doPeriodo
+  const faturamento = useMemo(() => doPeriodo
     .filter((p) => p.status !== "cancelado")
-    .reduce((s, p) => s + p.total, 0);
+    .reduce((s, p) => s + p.total, 0), [doPeriodo]);
+
+  const pedidoAcao = acaoAberta ? pedidos.find((pedido) => pedido.id === acaoAberta.pedidoId) : undefined;
 
   const tabs: { valor: Filtro; label: string }[] = [
     { valor: "todos", label: "Todos" },
@@ -387,7 +373,7 @@ function PedidosPage() {
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           {listaVisivel.map((p) => (
-            <PedidoCard key={p.id} pedido={p} produtos={produtos} />
+            <PedidoCard key={p.id} pedido={p} produtos={produtos} onAcao={abrirAcao} onAvancar={avancarPedido} />
           ))}
           {listaVisivel.length < lista.length && (
             <div className="flex justify-center xl:col-span-2">
@@ -398,6 +384,15 @@ function PedidosPage() {
           )}
         </div>
       )}
+      {pedidoAcao && acaoAberta ? (
+        <div key={`${pedidoAcao.id}-${acaoAberta.acao}`}>
+          {acaoAberta.acao === "detalhes" && <DetalhesPedidoDialog pedido={pedidoAcao} open onOpenChange={fecharAcao} />}
+          {acaoAberta.acao === "editar" && <EditarPedidoDialog pedido={pedidoAcao} open onOpenChange={fecharAcao} />}
+          {acaoAberta.acao === "cancelar" && <CancelarPedidoDialog pedido={pedidoAcao} open onOpenChange={fecharAcao} />}
+          {acaoAberta.acao === "excluir" && <ExcluirPedidoDialog pedido={pedidoAcao} open onOpenChange={fecharAcao} />}
+          {acaoAberta.acao === "baixa" && <BaixaFiadoDialog pedido={pedidoAcao} open onOpenChange={fecharAcao} />}
+        </div>
+      ) : null}
     </div>
   );
 }

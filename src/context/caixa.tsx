@@ -1,6 +1,7 @@
 import type React from "react";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -45,26 +46,39 @@ const CaixaContext = (((globalThis as Record<string, unknown>).__ctx_CaixaContex
 export function CaixaProvider({ children }: { children: ReactNode }) {
   const { userId } = useAuth();
   const queryClient = useQueryClient();
+  const comissoesAtivas = useRouterState({ select: (estado) => estado.location.pathname === "/comissoes" });
 
   const { data, isLoading } = useQuery({
     queryKey: ["caixa", userId],
     enabled: !!userId,
     queryFn: async () => {
-      const [caixasRes, movimentos, regrasRes, valesRes, pagamentosRes] = await Promise.all([
+      const [caixasRes, movimentos] = await Promise.all([
         supabase.from("cash_registers").select("*").order("aberto_em", { ascending: false }),
         buscarTodos<MovimentoRow>((de, ate) =>
           supabase.from("cash_movements").select("*").range(de, ate),
         ),
+      ]);
+      if (caixasRes.error) throw caixasRes.error;
+      return {
+        caixas: ((caixasRes.data ?? []) as CaixaRow[]).map((c) => paraCaixa(c, movimentos)),
+      };
+    },
+  });
+
+  // Comissões não bloqueiam abertura do caixa/PDV e só são lidas no módulo que as usa.
+  const comissoesQuery = useQuery({
+    queryKey: ["caixa", "comissoes", userId],
+    enabled: !!userId && comissoesAtivas,
+    queryFn: async () => {
+      const [regrasRes, valesRes, pagamentosRes] = await Promise.all([
         supabase.from("commission_rules").select("*").order("entregador"),
         supabase.from("commission_advances").select("*").order("created_at", { ascending: false }),
         supabase.from("commission_payments").select("*").order("created_at", { ascending: false }),
       ]);
-      if (caixasRes.error) throw caixasRes.error;
       if (regrasRes.error) throw regrasRes.error;
       if (valesRes.error) throw valesRes.error;
       if (pagamentosRes.error) throw pagamentosRes.error;
       return {
-        caixas: ((caixasRes.data ?? []) as CaixaRow[]).map((c) => paraCaixa(c, movimentos)),
         regras: (regrasRes.data ?? []).map((r) => ({
           entregador: r.entregador,
           porUnidade: Number(r.por_unidade),
@@ -186,10 +200,10 @@ export function CaixaProvider({ children }: { children: ReactNode }) {
   const valor = useMemo<Ctx>(
     () => ({
       caixas,
-      regras: data?.regras ?? [],
-      vales: data?.vales ?? [],
-      pagamentos: data?.pagamentos ?? [],
-      carregando: isLoading,
+      regras: comissoesQuery.data?.regras ?? [],
+      vales: comissoesQuery.data?.vales ?? [],
+      pagamentos: comissoesQuery.data?.pagamentos ?? [],
+      carregando: isLoading || (comissoesAtivas && comissoesQuery.isLoading),
       caixaAberto,
       abrirCaixa: (trocoInicial) => abrirMut.mutate(trocoInicial),
       fecharCaixa: (dados) => fecharMut.mutate(dados),
@@ -204,7 +218,7 @@ export function CaixaProvider({ children }: { children: ReactNode }) {
       pagarComissao: (entregador, valorPagamento) =>
         pagamentoMut.mutate({ entregador, valor: valorPagamento }),
     }),
-    [caixas, data?.regras, data?.vales, data?.pagamentos, isLoading, caixaAberto, abrirMut.mutate, fecharMut.mutate, movimentoMut.mutate, excluirMovMut.mutateAsync, regraMut.mutate, valeMut.mutate, pagamentoMut.mutate],
+    [caixas, comissoesQuery.data, comissoesQuery.isLoading, comissoesAtivas, isLoading, caixaAberto, abrirMut.mutate, fecharMut.mutate, movimentoMut.mutate, excluirMovMut.mutateAsync, regraMut.mutate, valeMut.mutate, pagamentoMut.mutate],
   );
 
   return (

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useDialogControlado, type DialogControlado } from "@/hooks/use-dialog-controlado";
 import { toast } from "sonner";
 import { usePedidos } from "@/context/pedidos";
 import { Button } from "@/components/ui/button";
@@ -7,9 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { Pedido } from "@/lib/pedidos";
 
-export function ExcluirPedidoDialog({ pedido, children }: { pedido: Pedido; children: ReactNode }) {
+export function ExcluirPedidoDialog({ pedido, children, ...controle }: { pedido: Pedido; children?: ReactNode } & DialogControlado) {
   const { excluir } = usePedidos();
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useDialogControlado(controle);
   const [confirmacao, setConfirmacao] = useState("");
   const [processando, setProcessando] = useState(false);
   const confirmar = async () => {
@@ -27,7 +28,7 @@ export function ExcluirPedidoDialog({ pedido, children }: { pedido: Pedido; chil
   };
   return (
     <Dialog open={aberto} onOpenChange={(valor) => { if (!processando) { setAberto(valor); setConfirmacao(""); } }}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Excluir definitivamente a venda #{pedido.numero}?</DialogTitle>

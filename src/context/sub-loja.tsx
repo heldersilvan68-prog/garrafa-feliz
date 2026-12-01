@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -25,10 +26,11 @@ const numero = (valor: number | string | null) => Number(valor ?? 0);
 
 export function SubLojaProvider({ children }: { children: ReactNode }) {
   const { userId } = useAuth();
+  const moduloAtivo = useRouterState({ select: (estado) => estado.location.pathname === "/sub-loja" });
   const queryClient = useQueryClient();
   const despesasQuery = useQuery({
     queryKey: ["sub-loja-despesas", userId],
-    enabled: !!userId,
+    enabled: !!userId && moduloAtivo,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("sub_loja_expenses")
@@ -50,7 +52,7 @@ export function SubLojaProvider({ children }: { children: ReactNode }) {
   });
   const fechamentosQuery = useQuery({
     queryKey: ["sub-loja-fechamentos", userId],
-    enabled: !!userId,
+    enabled: !!userId && moduloAtivo,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("sub_loja_closings")
