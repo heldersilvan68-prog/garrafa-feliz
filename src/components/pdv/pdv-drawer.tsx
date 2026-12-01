@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ProdutoFoto } from "@/components/produto-foto";
 import { ChevronDown, ChevronUp, Loader2, Plus, Printer, ShoppingCart, Ticket, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useNavigate } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -113,6 +114,7 @@ export function PdvDrawer({
     ...new Set([...(metodosAtivos as FormaPagamento[]), "Vale" as FormaPagamento]),
   ];
 
+  const navigate = useNavigate();
   const [aberto, setAberto] = useState(telaCheia);
   const [busca, setBusca] = useState("");
   const [clienteId, setClienteId] = useState("");
@@ -569,6 +571,10 @@ export function PdvDrawer({
 
       toast.success(`Pedido #${pedido.numero} criado — ${brl(total)}`, {
         description: `${cliente?.nome ?? CONSUMIDOR_FINAL} · ${pagamento} · ${entregador}`,
+        action: {
+          label: "Emitir Nota Fiscal",
+          onClick: () => navigate({ to: "/nota-fiscal", search: { pedido: pedido.id } }),
+        },
       });
       if (imprimirApos) setPedidoImprimir(pedido);
       limpar();

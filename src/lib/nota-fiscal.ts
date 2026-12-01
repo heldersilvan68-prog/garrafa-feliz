@@ -88,3 +88,15 @@ export function gerarXmlNota(o: {
   }).join("");
   return `<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe versao="4.00"><ide><cUF>${COD_UF[e.uf.toUpperCase()] ?? ""}</cUF><natOp>VENDA</natOp><mod>${modelo}</mod><serie>${serie}</serie><nNF>${numero}</nNF><dhEmi>${data}</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>${dig(e.codigoMunicipio)}</cMunFG><tpImp>${modelo === "65" ? 4 : 1}</tpImp><tpEmis>1</tpEmis><tpAmb>${tpAmb}</tpAmb><finNFe>1</finNFe><indFinal>1</indFinal><indPres>1</indPres><procEmi>0</procEmi><verProc>ERP</verProc></ide><emit><CNPJ>${dig(e.cnpj)}</CNPJ><xNome>${xesc(e.razaoSocial)}</xNome><xFant>${xesc(e.nomeFantasia)}</xFant><enderEmit><xLgr>${xesc(e.logradouro)}</xLgr><nro>${xesc(e.numero)}</nro><xBairro>${xesc(e.bairro)}</xBairro><cMun>${dig(e.codigoMunicipio)}</cMun><xMun>${xesc(e.municipio)}</xMun><UF>${xesc(e.uf)}</UF><CEP>${dig(e.cep)}</CEP><cPais>1058</cPais><xPais>BRASIL</xPais></enderEmit><IE>${dig(e.inscricaoEstadual)}</IE><CRT>${crt}</CRT></emit>${dest}${dets}<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${n2(o.subtotal)}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>${n2(o.desconto)}</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${n2(o.total)}</vNF></ICMSTot></total><transp><modFrete>9</modFrete></transp><pag><detPag><tPag>01</tPag><vPag>${n2(o.total)}</vPag></detPag></pag></infNFe></NFe>`;
 }
+
+/** Converte os itens de uma venda em itens de nota, na quantidade comercial vendida e com o mesmo total da linha. */
+export function itensNotaDoPedido(itens: import("./pedidos").ItemPedido[]): ItemNota[] {
+  return itens.map((i) => {
+    const qtd = i.embalagem === "fardo" && (i.quantidadeEmbalagens ?? 0) > 0 ? i.quantidadeEmbalagens ?? 0 : i.qtd;
+    const total =
+      i.embalagem === "fardo" && (i.quantidadeEmbalagens ?? 0) > 0 && i.precoEmbalagem !== undefined
+        ? (i.quantidadeEmbalagens ?? 0) * i.precoEmbalagem
+        : i.qtd * i.precoUnit;
+    return { produtoId: i.produtoId, qtd, preco: qtd > 0 ? Math.round((total / qtd) * 100) / 100 : i.precoUnit };
+  });
+}

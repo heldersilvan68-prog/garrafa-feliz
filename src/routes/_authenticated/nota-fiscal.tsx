@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { Printer, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { usePedidos } from "@/context/pedidos";
+import { useClientes } from "@/context/clientes";
+import { ChevronDown, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Campo } from "@/components/ui/campo";
 import { useEstoque } from "@/context/estoque";
 import { brl } from "@/lib/erp";
-import { calcularNota, gerarXmlNota, pendenciasNota, EMITENTE_VAZIO, type Emitente, type ItemNota, type ModeloNota } from "@/lib/nota-fiscal";
+import { calcularNota, gerarXmlNota, pendenciasNota, EMITENTE_VAZIO, type Emitente, type ItemNota, type ModeloNota, itensNotaDoPedido } from "@/lib/nota-fiscal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +32,8 @@ const deLinha = (r: Record<string, unknown> | null): Emitente =>
   r ? (Object.fromEntries(Object.entries(colunas).map(([k, c]) => [k, r[c]])) as Emitente) : EMITENTE_VAZIO;
 
 export const Route = createFileRoute("/_authenticated/nota-fiscal")({
+  validateSearch: (s: Record<string, unknown>): { pedido?: string } =>
+    typeof s["pedido"] === "string" ? { pedido: s["pedido"] } : {},
   head: () => ({ meta: [{ title: "Nota fiscal" }] }),
   component: TelaNotaFiscal,
 });
@@ -48,6 +52,23 @@ function TelaNotaFiscal() {
   const qc = useQueryClient();
   const [modelo, setModelo] = useState<ModeloNota>("65");
   const [rascunho, setRascunho] = useState<Emitente | null>(null);
+  const [empresaAberta, setEmpresaAberta] = useState(false);
+  const { pedido: pedidoId } = Route.useSearch();
+  const { pedidos } = usePedidos();
+  const { clientes } = useClientes();
+  const [carregado, setCarregado] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pedidoId || carregado === pedidoId) return;
+    const ped = pedidos.find((p) => p.id === pedidoId);
+    if (!ped) return;
+    const cli = clientes.find((c) => c.id === ped.clienteId);
+    setCliente(cli?.nome ?? ped.clienteNome ?? "");
+    setDocumento(cli?.documento ?? "");
+    setItens(itensNotaDoPedido(ped.itens));
+    setDesconto(ped.desconto ? String(ped.desconto).replace(".", ",") : "");
+    setCarregado(pedidoId);
+    toast.success(`Nota preenchida com a venda #${ped.numero}.`);
+  }, [pedidoId, pedidos, clientes, carregado]);
   const emitenteQ = useQuery({
     queryKey: ["fiscal_emitente", user?.id],
     enabled: !!user,
@@ -119,8 +140,13 @@ function TelaNotaFiscal() {
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <h1 className="text-2xl font-bold">Nota fiscal</h1>
       <Card>
-        <CardHeader><CardTitle>Dados fiscais da empresa</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
+        <CardHeader>
+          <button type="button" className="flex w-full items-center justify-between text-left" aria-expanded={empresaAberta} onClick={() => setEmpresaAberta((v) => !v)}>
+            <CardTitle>Dados fiscais da empresa</CardTitle>
+            <ChevronDown className={`size-5 transition-transform ${empresaAberta ? "rotate-180" : ""}`} />
+          </button>
+        </CardHeader>
+        {empresaAberta && <CardContent className="grid gap-3 sm:grid-cols-3">
           {CAMPOS.map(([k, rotulo]) => (
             <Campo key={k} label={rotulo} htmlFor={`emit-${k}`}>
               <Input id={`emit-${k}`} value={String(emitente[k] ?? "")} onChange={(e) => setE(k, k === "uf" ? e.target.value.toUpperCase().slice(0, 2) : e.target.value)} />
@@ -139,7 +165,7 @@ function TelaNotaFiscal() {
             <Button disabled={!rascunho} onClick={async () => { if (await salvarEmitente(emitente)) toast.success("Dados da empresa salvos."); }}>Salvar dados da empresa</Button>
             <span className="ml-3 text-sm text-muted-foreground">Ambiente: testes (homologação). Sem serviço emissor, a nota não é enviada à SEFAZ.</span>
           </div>
-        </CardContent>
+        </CardContent>}
       </Card>
       <Card>
         <CardHeader><CardTitle>Destinatário</CardTitle></CardHeader>
