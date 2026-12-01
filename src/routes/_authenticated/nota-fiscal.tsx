@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Campo } from "@/components/ui/campo";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { NotasEmitidasLista } from "@/components/notas-emitted-lista";
 import { useEstoque } from "@/context/estoque";
 import { brl } from "@/lib/erp";
 import { calcularNota, gerarXmlNota, pendenciasNota, EMITENTE_VAZIO, type Emitente, type ItemNota, type ModeloNota, prepararNotaDoPedido } from "@/lib/nota-fiscal";
@@ -39,7 +41,7 @@ export const Route = createFileRoute("/_authenticated/nota-fiscal")({
     typeof s["pedido"] === "string" ? { pedido: s["pedido"] } : {},
   head: () => ({ meta: [
     { title: "Nota fiscal — AquaERP" },
-    { name: "description", content: "Prepare NFC-e e NF-e com dados fiscais dos clientes e produtos, XML de testes e impressão." },
+    { name: "description", content: "Prepare NFC-e e NF-e com dados fiscais dos clientes e produtos, XML de testes, impressão e histórico das notas já geradas." },
     { property: "og:title", content: "Nota fiscal — AquaERP" },
     { property: "og:description", content: "Notas NFC-e e NF-e em homologação com itens, totais e dados fiscais cadastrados." },
     { property: "og:type", content: "website" },
@@ -64,6 +66,7 @@ function TelaNotaFiscal() {
   const [modelo, setModelo] = useState<ModeloNota>("65");
   const [rascunho, setRascunho] = useState<Emitente | null>(null);
   const [empresaAberta, setEmpresaAberta] = useState(false);
+  const [aba, setAba] = useState<"emissao" | "notas">("emissao");
   const { pedido: pedidoId } = Route.useSearch();
   const { pedidos, carregando: carregandoPedidos } = usePedidos();
   const { clientes, carregando: carregandoClientes } = useClientes();
@@ -170,6 +173,12 @@ function TelaNotaFiscal() {
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <h1 className="text-2xl font-bold">Nota fiscal</h1>
+      <Tabs value={aba} onValueChange={(v) => setAba(v as "emissao" | "notas")}>
+        <TabsList>
+          <TabsTrigger value="emissao">Emissão</TabsTrigger>
+          <TabsTrigger value="notas">Notas Emitidas</TabsTrigger>
+        </TabsList>
+        <TabsContent value="emissao" className="flex flex-col gap-4">
       <Card>
         <CardHeader>
           <Button variant="ghost" type="button" className="h-auto w-full justify-between whitespace-normal px-0 text-left" aria-expanded={empresaAberta} onClick={() => setEmpresaAberta((v) => !v)}>
@@ -261,6 +270,11 @@ function TelaNotaFiscal() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+        <TabsContent value="notas">
+          <NotasEmitidasLista onNovaNota={() => setAba("emissao")} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
