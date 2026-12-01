@@ -21,6 +21,7 @@ import { Route as AuthenticatedDespesasRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedEntregadoresRouteImport } from './routes/_authenticated/entregadores'
 import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
 import { Route as AuthenticatedNotaFiscalRouteImport } from './routes/_authenticated/nota-fiscal'
+import { Route as AuthenticatedNotasEmittedRouteImport } from './routes/_authenticated/notas-emitted'
 import { Route as AuthenticatedPdvRouteImport } from './routes/_authenticated/pdv'
 import { Route as AuthenticatedPedidosRouteImport } from './routes/_authenticated/pedidos'
 import { Route as AuthenticatedProdutosRouteImport } from './routes/_authenticated/produtos'
@@ -89,6 +90,12 @@ const AuthenticatedNotaFiscalRoute = AuthenticatedNotaFiscalRouteImport.update({
   path: '/nota-fiscal',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedNotasEmittedRoute =
+  AuthenticatedNotasEmittedRouteImport.update({
+    id: '/notas-emitted',
+    path: '/notas-emitted',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPdvRoute = AuthenticatedPdvRouteImport.update({
   id: '/pdv',
   path: '/pdv',
@@ -132,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/entregadores': typeof AuthenticatedEntregadoresRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/nota-fiscal': typeof AuthenticatedNotaFiscalRoute
+  '/notas-emitted': typeof AuthenticatedNotasEmittedRoute
   '/pdv': typeof AuthenticatedPdvRoute
   '/pedidos': typeof AuthenticatedPedidosRoute
   '/produtos': typeof AuthenticatedProdutosRoute
@@ -150,6 +158,7 @@ export interface FileRoutesByTo {
   '/entregadores': typeof AuthenticatedEntregadoresRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/nota-fiscal': typeof AuthenticatedNotaFiscalRoute
+  '/notas-emitted': typeof AuthenticatedNotasEmittedRoute
   '/pdv': typeof AuthenticatedPdvRoute
   '/pedidos': typeof AuthenticatedPedidosRoute
   '/produtos': typeof AuthenticatedProdutosRoute
@@ -171,6 +180,7 @@ export interface FileRoutesById {
   '/_authenticated/entregadores': typeof AuthenticatedEntregadoresRoute
   '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
   '/_authenticated/nota-fiscal': typeof AuthenticatedNotaFiscalRoute
+  '/_authenticated/notas-emitted': typeof AuthenticatedNotasEmittedRoute
   '/_authenticated/pdv': typeof AuthenticatedPdvRoute
   '/_authenticated/pedidos': typeof AuthenticatedPedidosRoute
   '/_authenticated/produtos': typeof AuthenticatedProdutosRoute
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/entregadores'
     | '/financeiro'
     | '/nota-fiscal'
+    | '/notas-emitted'
     | '/pdv'
     | '/pedidos'
     | '/produtos'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/entregadores'
     | '/financeiro'
     | '/nota-fiscal'
+    | '/notas-emitted'
     | '/pdv'
     | '/pedidos'
     | '/produtos'
@@ -231,6 +243,7 @@ export interface FileRouteTypes {
     | '/_authenticated/entregadores'
     | '/_authenticated/financeiro'
     | '/_authenticated/nota-fiscal'
+    | '/_authenticated/notas-emitted'
     | '/_authenticated/pdv'
     | '/_authenticated/pedidos'
     | '/_authenticated/produtos'
@@ -331,6 +344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNotaFiscalRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/notas-emitted': {
+      id: '/_authenticated/notas-emitted'
+      path: '/notas-emitted'
+      fullPath: '/notas-emitted'
+      preLoaderRoute: typeof AuthenticatedNotasEmittedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/pdv': {
       id: '/_authenticated/pdv'
       path: '/pdv'
@@ -386,6 +406,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEntregadoresRoute: typeof AuthenticatedEntregadoresRoute
   AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
   AuthenticatedNotaFiscalRoute: typeof AuthenticatedNotaFiscalRoute
+  AuthenticatedNotasEmittedRoute: typeof AuthenticatedNotasEmittedRoute
   AuthenticatedPdvRoute: typeof AuthenticatedPdvRoute
   AuthenticatedPedidosRoute: typeof AuthenticatedPedidosRoute
   AuthenticatedProdutosRoute: typeof AuthenticatedProdutosRoute
@@ -405,6 +426,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEntregadoresRoute: AuthenticatedEntregadoresRoute,
   AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,
   AuthenticatedNotaFiscalRoute: AuthenticatedNotaFiscalRoute,
+  AuthenticatedNotasEmittedRoute: AuthenticatedNotasEmittedRoute,
   AuthenticatedPdvRoute: AuthenticatedPdvRoute,
   AuthenticatedPedidosRoute: AuthenticatedPedidosRoute,
   AuthenticatedProdutosRoute: AuthenticatedProdutosRoute,

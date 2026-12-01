@@ -106,3 +106,8 @@
   - Confirmações de exclusão: AlertDialogContent tinha a mesma centralização móvel; corrigido no componente base.
   - Menu lateral: SheetContent usa a geometria compartilhada até 768px; DrawerContent também mantém essa proteção, sem centralização de 50%.
   - Impressão: portal oculto fora da tela é intencional para o cupom, não é uma janela; preservado. Nenhuma tarefa de fundo ou função do banco posiciona janelas; sem alteração de registros, permissões ou configurações.
+
+# Notas emitidas
+- [x] Registrar cada nota gerada no banco com status e arquivo XML
+- [x] Criar tela de Notas Emitidas com lista, status e download do arquivo
+- [x] Testar registro, status e download com dados reais

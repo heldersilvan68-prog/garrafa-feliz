@@ -730,6 +730,51 @@ export type Database = {
         }
         Relationships: []
       }
+      fiscal_notas: {
+        Row: {
+          criado_em: string
+          destinatario_documento: string | null
+          destinatario_nome: string | null
+          id: string
+          modelo: string
+          numero: number
+          pedido_id: string | null
+          serie: number
+          status: string
+          total: number
+          user_id: string
+          xml: string
+        }
+        Insert: {
+          criado_em?: string
+          destinatario_documento?: string | null
+          destinatario_nome?: string | null
+          id?: string
+          modelo: string
+          numero: number
+          pedido_id?: string | null
+          serie: number
+          status?: string
+          total?: number
+          user_id: string
+          xml: string
+        }
+        Update: {
+          criado_em?: string
+          destinatario_documento?: string | null
+          destinatario_nome?: string | null
+          id?: string
+          modelo?: string
+          numero?: number
+          pedido_id?: string | null
+          serie?: number
+          status?: string
+          total?: number
+          user_id?: string
+          xml?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           cmv: number | null

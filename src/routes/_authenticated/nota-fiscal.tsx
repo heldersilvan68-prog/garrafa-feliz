@@ -13,6 +13,7 @@ import { useEstoque } from "@/context/estoque";
 import { brl } from "@/lib/erp";
 import { calcularNota, gerarXmlNota, pendenciasNota, EMITENTE_VAZIO, type Emitente, type ItemNota, type ModeloNota, prepararNotaDoPedido } from "@/lib/nota-fiscal";
 import { indicadorIeCliente, type ClienteFiscal } from "@/lib/clientes";
+import { baixarXmlNota, type NotaEmitida } from "@/lib/notas-emitted";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -121,13 +122,27 @@ function TelaNotaFiscal() {
     if (falta.length) return toast.error(`Falta preencher: ${falta.join(", ")}`);
     const xml = gerarXmlNota({ modelo, emitente, ...nota, destinatario: { nome: cliente, documento, fiscal: fiscalDest } });
     const numero = modelo === "65" ? emitente.proximoNfce : emitente.proximoNfe;
+    const serie = modelo === "65" ? emitente.serieNfce : emitente.serieNfe;
     const proximo = modelo === "65" ? { proximoNfce: numero + 1 } : { proximoNfe: numero + 1 };
     if (!(await salvarEmitente({ ...emitente, ...proximo }))) return;
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
-    a.download = `${modelo === "65" ? "NFCe" : "NFe"}-${numero}-teste.xml`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    const registrada: NotaEmitida = {
+      id: "", modelo, numero, serie,
+      destinatarioNome: cliente, destinatarioDocumento: documento,
+      total: nota.total, status: "teste", xml,
+      pedidoId: pedidoId ?? null, criadoEm: new Date().toISOString(),
+    };
+    if (user) {
+      const { error: erroNota } = await supabase.from("fiscal_notas").insert({
+        user_id: user.id, modelo, numero, serie,
+        destinatario_nome: cliente || null,
+        destinatario_documento: documento || null,
+        total: nota.total, status: "teste", xml,
+        pedido_id: pedidoId ?? null,
+      });
+      if (erroNota) toast.warning("O XML foi gerado, mas a nota não entrou na lista de Notas Emitidas.");
+      else await qc.invalidateQueries({ queryKey: ["fiscal_notas", user.id] });
+    }
+    baixarXmlNota(registrada);
     toast.success(`XML de teste da ${modelo === "65" ? "NFC-e" : "NF-e"} nº ${numero} gerado.`);
   };
 

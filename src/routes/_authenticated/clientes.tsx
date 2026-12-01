@@ -31,9 +31,21 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClienteDetalhes } from "@/components/cliente-detalhes";
 import { ClienteDialog } from "@/components/cliente-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ImportarClientesCsv } from "@/components/clientes/importar-clientes-csv";
 import { useClientes } from "@/context/clientes";
-import { COLUNAS_CLIENTES_CSV, linhasClientesCsv } from "@/lib/clientes-exportacao";
+import {
+  classificarClientes,
+  COLUNAS_CLIENTES_CSV,
+  linhasClientesCsv,
+  type SituacaoCliente,
+} from "@/lib/clientes-exportacao";
 import { baixarCSV } from "@/lib/relatorios";
 import { usePedidos } from "@/context/pedidos";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
@@ -131,21 +143,21 @@ function ClientesPage() {
 
   // Ativos = pelo menos 1 pedido válido nos últimos 30 dias corridos.
   const base = useMemo(() => {
-    const limite = Date.now() - 30 * 86_400_000;
-    const comPedido = new Set(
-      pedidos
-        .filter((p) => p.status !== "cancelado" && new Date(p.criadoEm).getTime() >= limite)
-        .map((p) => p.clienteId),
-    );
-    const ehAtivo = (c: Cliente) =>
-      comPedido.has(c.id) ||
-      c.historico.some((h) => new Date(`${h.data}T00:00:00`).getTime() >= limite);
-    const ativos = clientes.filter(ehAtivo);
-    const inativos = clientes.filter((c) => !ehAtivo(c));
+    const { ativos, inativos } = classificarClientes(clientes, pedidos);
     const total = clientes.length;
     const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
     return { total, ativos, inativos, pct };
   }, [clientes, pedidos]);
+
+  const situacaoDe = useMemo(() => {
+    const ativos = new Set(base.ativos.map((c) => c.id));
+    return (c: Cliente): SituacaoCliente => (ativos.has(c.id) ? "ativo" : "inativo");
+  }, [base.ativos]);
+
+  const exportar = (filtro: "todos" | "ativos" | "inativos") => {
+    const lista = filtro === "todos" ? clientes : filtro === "ativos" ? base.ativos : base.inativos;
+    baixarCSV(`clientes-${filtro}`, COLUNAS_CLIENTES_CSV, linhasClientesCsv(lista, situacaoDe));
+  };
 
   const dadosPizza = useMemo(
     () => [
@@ -188,13 +200,26 @@ function ClientesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ImportarClientesCsv />
-          <Button
-            variant="outline"
-            disabled={carregando || clientes.length === 0}
-            onClick={() => baixarCSV("clientes", COLUNAS_CLIENTES_CSV, linhasClientesCsv(clientes))}
-          >
-            <Download /> Exportar clientes
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" disabled={carregando || clientes.length === 0}>
+                <Download /> Exportar clientes
+                <ChevronDown className="size-4 opacity-70" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+              <DropdownMenuLabel>Planilha CSV</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => exportar("todos")}>
+                Todos ({base.total})
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportar("ativos")}>
+                Somente ativos ({base.ativos.length})
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportar("inativos")}>
+                Somente inativos ({base.inativos.length})
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ClienteDialog>
             <Button className="shadow-[var(--shadow-card)]">
               <Plus /> Novo cliente
