@@ -95,3 +95,14 @@
 - [x] Medir carregamento, pesquisa e abertura de vendas com dados reais
 - [x] Reduzir trabalho de janelas fechadas e recálculos repetidos sem mudar regras financeiras
 - [x] Validar ganho de desempenho, filtros e ações no computador e celular
+
+# Correção de janela cortada no iPhone
+- [x] Tornar DialogContent tela cheia por padrão e restringir centralização ao computador
+- [x] Remover larguras mínimas e permitir redução dos campos e contêineres do PDV
+- [x] Conferir abertura, inclusão de produto e campos no Safari e computador sem salvar vendas
+- [x] Auditar a regra: janelas inteiras dentro da tela, sem deslocamento lateral no celular
+  - Executado: Nova venda em Vendas e Dashboard, tela PDV, Novo produto, Novo cliente e Importar CSV; alinhados no Chromium e WebKit, sem gravação de vendas.
+  - Código conferido: detalhes/edição/cancelamento/exclusão/baixa de venda; ficha/demonstrativo/crédito/débito/vales/devolução/listas de clientes; produto, reposição/carga/avaria; despesa/categoria/tesouraria/fechamento/caixa; comissão/adiantamento, entregadores, Sub-Loja, lista de vasilhames/relatório de vales, cadastro rápido e busca de comandos. Todos usam DialogContent e a proteção compartilhada de tela cheia até 768px.
+  - Confirmações de exclusão: AlertDialogContent tinha a mesma centralização móvel; corrigido no componente base.
+  - Menu lateral: SheetContent usa a geometria compartilhada até 768px; DrawerContent também mantém essa proteção, sem centralização de 50%.
+  - Impressão: portal oculto fora da tela é intencional para o cupom, não é uma janela; preservado. Nenhuma tarefa de fundo ou função do banco posiciona janelas; sem alteração de registros, permissões ou configurações.

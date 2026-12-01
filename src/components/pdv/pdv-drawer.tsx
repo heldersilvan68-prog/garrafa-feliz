@@ -598,8 +598,8 @@ export function PdvDrawer({
         data-pdv-dialog=""
         className={
           telaCheia
-            ? "w-screen max-w-none sm:max-w-none h-dvh max-h-dvh rounded-none p-0 overflow-hidden flex flex-col gap-0"
-            : "max-w-6xl rounded-3xl p-0 shadow-2xl max-h-[90vh] overflow-hidden flex flex-col gap-0"
+            ? "w-screen min-w-0 max-w-none sm:w-screen sm:max-w-none h-dvh sm:h-dvh max-h-dvh rounded-none sm:rounded-none p-0 overflow-hidden flex flex-col gap-0"
+            : "min-w-0 sm:max-w-6xl sm:rounded-3xl p-0 shadow-2xl sm:max-h-[90vh] overflow-hidden flex flex-col gap-0"
         }
       >
         <DialogHeader className="p-6 pb-2 text-left">
@@ -618,10 +618,10 @@ export function PdvDrawer({
           </div>
         )}
 
-        <ScrollArea className="min-h-0 flex-1 overflow-y-auto px-6 py-2">
-          <div className="grid gap-6 pb-4 lg:grid-cols-[1.15fr_1fr]">
+        <ScrollArea className="w-full min-w-0 max-w-full min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-2">
+          <div className="grid w-full min-w-0 max-w-full gap-6 pb-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             {/* Cliente + produtos */}
-            <div className="flex flex-col gap-4">
+            <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
               <Campo label="Código de barras (leitor)" htmlFor="pdv-codigo-barras">
                 <Input
                   id="pdv-codigo-barras"
@@ -705,7 +705,7 @@ export function PdvDrawer({
                     </div>
                     <PopoverContent
                       align="start"
-                      className="w-[var(--radix-popover-trigger-width)] min-w-0 max-w-[calc(100vw-1.5rem)] p-0 sm:min-w-[18rem]"
+                      className="w-[var(--radix-popover-trigger-width)] min-w-0 max-w-[calc(100vw-1.5rem)] p-0"
                       onOpenAutoFocus={(e) => e.preventDefault()}
                     >
                       {filtrados.length === 0 ? (
@@ -763,7 +763,7 @@ export function PdvDrawer({
 
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium">Produtos</p>
-                <div id="pdv-produtos" className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <div id="pdv-produtos" className="grid w-full min-w-0 max-w-full gap-3 sm:grid-cols-2">
                   {produtos.filter((p) => !p.ocultarPdv).map((p) => {
                     const upf = unidPorFardo(p);
                     const modalidadeAtiva = modalidadeDe(p.id);
@@ -791,7 +791,7 @@ export function PdvDrawer({
 
                       <div
                         key={p.id}
-                        className="relative flex w-full min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-card p-4"
+                        className="relative flex w-full min-w-0 max-w-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-card p-4"
                       >
                         {/* Linha 1: foto + nome completo */}
                         <div className="flex min-w-0 items-start gap-3">
@@ -810,7 +810,7 @@ export function PdvDrawer({
                         <div className="flex items-center gap-2">
                           <InputMoeda
                             id={`preco-${p.id}`}
-                            className="h-9 w-full rounded-lg text-sm font-semibold text-primary"
+                            className="h-9 w-full min-w-0 max-w-full rounded-lg text-sm font-semibold text-primary"
                             aria-label={`Preço de ${p.nome}`}
                             valor={precoVenda(p.id)}
                             onValor={(n) => setPrecos((s) => ({ ...s, [p.id]: String(n) }))}
@@ -840,7 +840,7 @@ export function PdvDrawer({
                               limparPreco();
                             }}
                           >
-                            <SelectTrigger className="h-9 w-full min-w-0 text-xs">
+                            <SelectTrigger className="h-9 w-full min-w-0 max-w-full text-xs">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -866,7 +866,7 @@ export function PdvDrawer({
                               limparPreco();
                             }}
                           >
-                            <SelectTrigger className="h-9 w-full min-w-0 text-xs">
+                            <SelectTrigger className="h-9 w-full min-w-0 max-w-full text-xs">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -887,7 +887,7 @@ export function PdvDrawer({
                               limparPreco();
                             }}
                           >
-                            <SelectTrigger className="h-9 w-full min-w-0 text-xs">
+                            <SelectTrigger className="h-9 w-full min-w-0 max-w-full text-xs">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -907,7 +907,7 @@ export function PdvDrawer({
                             min={0}
                             step={1}
                             inputMode="numeric"
-                            className="h-9 w-16 shrink-0 text-center tabular-nums"
+                            className="h-9 w-full min-w-0 max-w-full sm:w-16 sm:shrink-0 text-center tabular-nums"
                             id={`qtd-${p.id}`}
                             aria-label={`Quantidade de ${p.nome}`}
                             placeholder="0"
@@ -953,7 +953,7 @@ export function PdvDrawer({
             </div>
 
             {/* Resumo / pagamento */}
-            <div className="flex flex-col gap-4">
+            <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
               {qtdRetornavel > 0 && (
                 <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
                   <Campo
@@ -1047,7 +1047,7 @@ export function PdvDrawer({
                   </Button>
                 </div>
                 {parcelas.map((x, idx) => (
-                  <div key={idx} data-pdv-payment="" className="flex items-center gap-2">
+                  <div key={idx} data-pdv-payment="" className="flex w-full min-w-0 max-w-full items-center gap-2">
                     <Select
                       value={x.forma}
                       onValueChange={(v) =>
@@ -1056,7 +1056,7 @@ export function PdvDrawer({
                         )
                       }
                     >
-                      <SelectTrigger className="flex-1">
+                      <SelectTrigger className="w-full min-w-0 max-w-full flex-1">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1071,7 +1071,7 @@ export function PdvDrawer({
                       type="number"
                       min={0}
                       step="0.01"
-                      className="w-28"
+                      className="w-full min-w-0 max-w-full sm:w-28"
                       placeholder="0,00"
                       value={x.forma === "Vale" ? String(pagamentosEfetivos[idx]?.valor ?? 0) : x.valor}
                       onChange={(e) =>
@@ -1137,7 +1137,7 @@ export function PdvDrawer({
                       id="pdv-desconto"
                       decimal
                       min={0}
-                      className="h-8 w-24"
+                      className="h-8 w-full min-w-0 max-w-full sm:w-24"
                       aria-label="Desconto em reais"
                       valor={desconto}
                       onValor={setDesconto}
