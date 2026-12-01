@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { Bike, Clock, MapPin, Package, Recycle, Wallet } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Bike, Clock, FileText, MapPin, Package, Recycle, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -177,8 +179,17 @@ export function DetalhesPedidoDialog({
           </div>
         </ScrollArea>
 
-        <div className="flex justify-end pt-2">
-          <ImprimirComprovante pedido={pedido} />
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+          {pedido.status !== "cancelado" && (
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/nota-fiscal" search={{ pedido: pedido.id }}>
+                <FileText className="size-4" /> Emitir Nota Fiscal
+              </Link>
+            </Button>
+          )}
+          <div className="ml-auto">
+            <ImprimirComprovante pedido={pedido} />
+          </div>
         </div>
       </DialogContent>
     </Dialog>

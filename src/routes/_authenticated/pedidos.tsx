@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { memo, useEffect, useMemo, useState } from "react";
 import {
   Bike,
@@ -13,7 +13,6 @@ import {
   Truck,
   XCircle,
   Trash2,
-  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PdvDrawer } from "@/components/pdv/pdv-drawer";
@@ -219,13 +218,6 @@ const PedidoCard = memo(function PedidoCard({ pedido, produtos }: { pedido: Pedi
                   Cancelar
                 </Button>
               </CancelarPedidoDialog>
-            )}
-            {pedido.status !== "cancelado" && (
-              <Button size="sm" variant="ghost" asChild>
-                <Link to="/nota-fiscal" search={{ pedido: pedido.id }}>
-                  <FileText className="size-4" /> Emitir Nota Fiscal
-                </Link>
-              </Button>
             )}
             <ExcluirPedidoDialog pedido={pedido}>
               <Button size="sm" variant="ghost" className="text-destructive" aria-label={`Excluir venda #${pedido.numero}`}>
