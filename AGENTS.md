@@ -29,3 +29,4 @@
 - Keep mobile navigation in the shared shell, render shared tables as labelled cards below 768px, and opt long dialogs into `data-mobile-fullscreen`; responsive presentation must reuse existing records/actions without changing desktop layouts or financial logic.
 - Client fiscal drafts use shared IE resolution/validation and a cancelable public BrasilAPI lookup; persist the explicit indicator in the existing fiscal JSON and use it for recipient XML instead of inferring it solely from an IE number.
 - Prepare sale invoices through `prepararNotaDoPedido` after orders and clients load; select the model from the fiscal CNPJ and preserve commercial prices without per-unit rounding so every entry point shares the same recipient and item mapping.
+- Client CSV exports use a pure row mapper and the shared download utility, with formula-safe text, to keep exports testable and spreadsheet-safe.

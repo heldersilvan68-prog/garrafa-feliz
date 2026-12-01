@@ -5,6 +5,7 @@ import {
   CalendarClock,
   ChevronDown,
   ChevronUp,
+  Download,
   MessageCircle,
   Pencil,
   Plus,
@@ -32,6 +33,8 @@ import { ClienteDetalhes } from "@/components/cliente-detalhes";
 import { ClienteDialog } from "@/components/cliente-dialog";
 import { ImportarClientesCsv } from "@/components/clientes/importar-clientes-csv";
 import { useClientes } from "@/context/clientes";
+import { COLUNAS_CLIENTES_CSV, linhasClientesCsv } from "@/lib/clientes-exportacao";
+import { baixarCSV } from "@/lib/relatorios";
 import { usePedidos } from "@/context/pedidos";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
@@ -116,7 +119,7 @@ function WhatsAppButton({ cliente }: { cliente: Cliente }) {
 }
 
 function ClientesPage() {
-  const { clientes, remover, registrarCompra } = useClientes();
+  const { clientes, carregando, remover, registrarCompra } = useClientes();
   const { pedidos } = usePedidos();
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<(typeof TABS)[number]["id"]>("todos");
@@ -185,6 +188,13 @@ function ClientesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ImportarClientesCsv />
+          <Button
+            variant="outline"
+            disabled={carregando || clientes.length === 0}
+            onClick={() => baixarCSV("clientes", COLUNAS_CLIENTES_CSV, linhasClientesCsv(clientes))}
+          >
+            <Download /> Exportar clientes
+          </Button>
           <ClienteDialog>
             <Button className="shadow-[var(--shadow-card)]">
               <Plus /> Novo cliente
