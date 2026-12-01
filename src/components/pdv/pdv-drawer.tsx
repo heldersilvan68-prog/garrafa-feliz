@@ -705,7 +705,7 @@ export function PdvDrawer({
                     </div>
                     <PopoverContent
                       align="start"
-                      className="w-[--radix-popover-trigger-width] min-w-[18rem] p-0"
+                      className="w-[var(--radix-popover-trigger-width)] min-w-0 max-w-[calc(100vw-1.5rem)] p-0 sm:min-w-[18rem]"
                       onOpenAutoFocus={(e) => e.preventDefault()}
                     >
                       {filtrados.length === 0 ? (
@@ -901,7 +901,7 @@ export function PdvDrawer({
                         )}
 
                         {/* Rodapé: quantidade + adicionar (cada variação é uma linha) */}
-                        <div className="flex min-w-0 items-center gap-2 pt-1">
+                        <div data-pdv-quantity="" className="flex min-w-0 items-center gap-2 pt-1">
                           <Input
                             type="number"
                             min={0}
@@ -1030,7 +1030,7 @@ export function PdvDrawer({
               </div>
 
               <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:justify-between">
                   <p className="text-sm font-medium">Formas de pagamento</p>
                   <Button
                     type="button"
@@ -1047,7 +1047,7 @@ export function PdvDrawer({
                   </Button>
                 </div>
                 {parcelas.map((x, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
+                  <div key={idx} data-pdv-payment="" className="flex items-center gap-2">
                     <Select
                       value={x.forma}
                       onValueChange={(v) =>

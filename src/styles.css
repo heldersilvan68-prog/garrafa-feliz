@@ -281,24 +281,8 @@
   .responsive-table.text-history-foreground tr > td::before { color: var(--history-foreground); }
   .responsive-table td:last-child > .flex { flex-wrap: wrap; justify-content: flex-start; }
 
-  [data-app-dialog] {
-    max-width: calc(100vw - 1.5rem);
-    max-height: calc(100dvh - 1.5rem);
-    overflow-y: auto;
-    border-radius: 8px;
-  }
   [data-mobile-fullscreen] {
-    inset: 0;
-    width: 100%;
-    max-width: none;
-    height: 100dvh;
-    max-height: 100dvh;
-    transform: none;
-    translate: 0 0;
-    border: 0;
-    border-radius: 0;
     padding-top: env(safe-area-inset-top);
-    animation: none;
   }
   [data-mobile-fullscreen] > div:first-child { padding-right: 3.75rem; }
   [data-mobile-fullscreen] .grid { grid-template-columns: minmax(0, 1fr); }
@@ -327,6 +311,70 @@
   [data-mobile-fullscreen] [data-dialog-footer] button { height: auto; white-space: normal; }
   [data-pdv-dialog] [data-dialog-footer] > :last-child { grid-column: 1 / -1; }
   [data-mobile-fullscreen] [role="tablist"] { margin-inline: 1rem; }
+}
+
+/* Override desktop positioning, including individual Tailwind translations,
+   for every shared modal surface (Safari and the exact 768px boundary too). */
+@media screen and (max-width: 768px) {
+  :is([data-app-dialog], [data-app-modal]) {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: 0 !important;
+    width: 100vw !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+    rotate: none !important;
+    animation: none !important;
+    border: 0;
+    border-radius: 0 !important;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    scroll-padding-bottom: env(safe-area-inset-bottom);
+  }
+  :is([data-app-dialog], [data-app-modal]) > * { min-width: 0; max-width: 100%; }
+  :is([data-app-dialog], [data-app-modal]) > button[aria-label="Fechar"] {
+    top: max(1rem, env(safe-area-inset-top));
+    right: max(1rem, env(safe-area-inset-right));
+  }
+  :is([data-app-dialog], [data-app-modal]) [data-dialog-footer] {
+    flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    background: var(--background);
+    z-index: 10;
+  }
+  [data-pdv-dialog] {
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  [data-pdv-dialog] [data-radix-scroll-area-viewport] > div {
+    display: block !important;
+    min-width: 0;
+    width: 100%;
+  }
+  [data-pdv-dialog] .grid { grid-template-columns: minmax(0, 1fr); }
+  [data-pdv-dialog] .grid > * { grid-column: auto; min-width: 0; }
+  [data-pdv-dialog] [data-dialog-footer] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.75rem max(0.75rem, env(safe-area-inset-right)) calc(0.75rem + env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  }
+  [data-pdv-dialog] [data-dialog-footer] > * { width: 100%; margin: 0; }
+  [data-pdv-quantity] { display: grid; grid-template-columns: minmax(0, 1fr); }
+  [data-pdv-quantity] > :is(input, button) { width: 100%; margin: 0; }
+  [data-pdv-payment] { display: grid; grid-template-columns: minmax(0, 1fr); }
+  [data-pdv-payment] > * { width: 100%; min-width: 0; }
 }
 
 /* ===== Comprovante térmico 80mm ===== */
