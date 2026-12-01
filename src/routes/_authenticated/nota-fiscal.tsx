@@ -47,6 +47,7 @@ function TelaNotaFiscal() {
   const [produtoId, setProdutoId] = useState("");
   const [cliente, setCliente] = useState("");
   const [documento, setDocumento] = useState("");
+  const [fiscalDest, setFiscalDest] = useState<import("@/lib/clientes").ClienteFiscal | undefined>();
   const [desconto, setDesconto] = useState("");
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -62,8 +63,9 @@ function TelaNotaFiscal() {
     const ped = pedidos.find((p) => p.id === pedidoId);
     if (!ped) return;
     const cli = clientes.find((c) => c.id === ped.clienteId);
-    setCliente(cli?.nome ?? ped.clienteNome ?? "");
+    setCliente(cli?.fiscal?.razaoSocial || cli?.nome || ped.clienteNome || "");
     setDocumento(cli?.documento ?? "");
+    setFiscalDest(cli?.fiscal);
     setItens(itensNotaDoPedido(ped.itens));
     setDesconto(ped.desconto ? String(ped.desconto).replace(".", ",") : "");
     setCarregado(pedidoId);
@@ -105,7 +107,7 @@ function TelaNotaFiscal() {
   const gerarXml = async () => {
     const falta = pendenciasNota(emitente, nota.linhas, modelo, documento);
     if (falta.length) return toast.error(`Falta preencher: ${falta.join(", ")}`);
-    const xml = gerarXmlNota({ modelo, emitente, ...nota, destinatario: { nome: cliente, documento } });
+    const xml = gerarXmlNota({ modelo, emitente, ...nota, destinatario: { nome: cliente, documento, fiscal: fiscalDest } });
     const numero = modelo === "65" ? emitente.proximoNfce : emitente.proximoNfe;
     const proximo = modelo === "65" ? { proximoNfce: numero + 1 } : { proximoNfe: numero + 1 };
     if (!(await salvarEmitente({ ...emitente, ...proximo }))) return;

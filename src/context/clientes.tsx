@@ -86,6 +86,7 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
       endereco: c.endereco,
       bairro: c.bairro ?? null,
       documento: c.documento ?? null,
+      fiscal: (c.fiscal ?? {}) as never,
       divida: c.divida ?? 0,
       vasilhames_rua: c.vasilhamesRua ?? 0,
       vales_saldo: Math.max(0, Math.round(c.valesSaldo ?? 0)),

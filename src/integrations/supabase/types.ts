@@ -374,6 +374,7 @@ export type Database = {
           divida: number
           documento: string | null
           endereco: string
+          fiscal: Json
           id: string
           legacy_id: string | null
           limite_fiado: number
@@ -396,6 +397,7 @@ export type Database = {
           divida?: number
           documento?: string | null
           endereco?: string
+          fiscal?: Json
           id?: string
           legacy_id?: string | null
           limite_fiado?: number
@@ -418,6 +420,7 @@ export type Database = {
           divida?: number
           documento?: string | null
           endereco?: string
+          fiscal?: Json
           id?: string
           legacy_id?: string | null
           limite_fiado?: number

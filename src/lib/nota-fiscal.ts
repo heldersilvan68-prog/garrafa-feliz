@@ -66,7 +66,7 @@ export function pendenciasNota(e: Emitente, linhas: LinhaNota[], modelo: ModeloN
 /** Gera o XML (layout 4.00, sem assinatura) para NFC-e (65) ou NF-e (55). */
 export function gerarXmlNota(o: {
   modelo: ModeloNota; emitente: Emitente; linhas: LinhaNota[]; subtotal: number; desconto: number; total: number;
-  destinatario?: { nome: string; documento: string }; data?: Date;
+  destinatario?: { nome: string; documento: string; fiscal?: import("./clientes").ClienteFiscal }; data?: Date;
 }) {
   const { modelo, emitente: e, linhas } = o;
   const data = (o.data ?? new Date()).toISOString().replace(/\.\d{3}Z$/, "-00:00");
@@ -76,7 +76,7 @@ export function gerarXmlNota(o: {
   const crt = e.regimeTributario === "normal" ? 3 : 1;
   const doc = dig(o.destinatario?.documento ?? "");
   const dest = doc
-    ? `<dest>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${xesc(tpAmb === 2 ? "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL" : o.destinatario?.nome || "CONSUMIDOR")}</xNome><indIEDest>9</indIEDest></dest>`
+    ? `<dest>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${xesc(tpAmb === 2 ? "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL" : o.destinatario?.nome || "CONSUMIDOR")}</xNome>${enderDest(o.destinatario?.fiscal)}${dig(o.destinatario?.fiscal?.inscricaoEstadual ?? "") ? `<indIEDest>1</indIEDest><IE>${dig(o.destinatario?.fiscal?.inscricaoEstadual ?? "")}</IE>` : "<indIEDest>9</indIEDest>"}${o.destinatario?.fiscal?.email ? `<email>${xesc(o.destinatario.fiscal.email)}</email>` : ""}</dest>`
     : "";
   const rateio = o.subtotal > 0 ? o.desconto / o.subtotal : 0;
   const dets = linhas.map((l, i) => {
@@ -99,4 +99,9 @@ export function itensNotaDoPedido(itens: import("./pedidos").ItemPedido[]): Item
         : i.qtd * i.precoUnit;
     return { produtoId: i.produtoId, qtd, preco: qtd > 0 ? Math.round((total / qtd) * 100) / 100 : i.precoUnit };
   });
+}
+
+function enderDest(f?: import("./clientes").ClienteFiscal) {
+  if (!f?.logradouro || !f.municipio || !f.codigoMunicipio || !f.uf) return "";
+  return `<enderDest><xLgr>${xesc(f.logradouro)}</xLgr><nro>${xesc(f.numero || "S/N")}</nro>${f.complemento ? `<xCpl>${xesc(f.complemento)}</xCpl>` : ""}<xBairro>${xesc(f.bairro || "-")}</xBairro><cMun>${dig(f.codigoMunicipio)}</cMun><xMun>${xesc(f.municipio)}</xMun><UF>${xesc(f.uf)}</UF>${f.cep ? `<CEP>${dig(f.cep)}</CEP>` : ""}<cPais>1058</cPais><xPais>BRASIL</xPais></enderDest>`;
 }

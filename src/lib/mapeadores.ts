@@ -138,6 +138,7 @@ export const paraCliente = (r: ClienteRow, compras: CompraRow[]): Cliente => {
     endereco: r.endereco,
     bairro: r.bairro ?? undefined,
     documento: r.documento ?? undefined,
+    fiscal: (r.fiscal ?? {}) as Cliente["fiscal"],
     cadastradoEm: r.cadastrado_em ?? undefined,
     // Data real do cadastro no fuso operacional (America/Bahia).
     criadoEm: r.created_at ? isoLocal(r.created_at) : (r.cadastrado_em ?? undefined),

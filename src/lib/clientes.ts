@@ -9,6 +9,12 @@ export type Compra = {
   pedidoId?: string;
 };
 
+export type ClienteFiscal = {
+  razaoSocial?: string; inscricaoEstadual?: string; email?: string;
+  logradouro?: string; numero?: string; complemento?: string; bairro?: string;
+  municipio?: string; codigoMunicipio?: string; uf?: string; cep?: string;
+};
+
 export type Cliente = {
   id: string;
   codigo?: string; // código sequencial editável, ex.: "02"
@@ -17,6 +23,8 @@ export type Cliente = {
   endereco: string;
   bairro?: string;
   documento?: string; // CNPJ/CPF
+  /** Dados do destinatário para emissão de nota fiscal. */
+  fiscal?: ClienteFiscal;
   cadastradoEm?: string; // ISO yyyy-mm-dd
   /** Data real de criação do cadastro (created_at) já convertida para America/Bahia. */
   criadoEm?: string; // ISO yyyy-mm-dd

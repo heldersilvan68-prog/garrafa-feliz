@@ -20,7 +20,14 @@ import {
   proximoCodigo,
   telefoneInternacional,
   type Cliente,
+  type ClienteFiscal,
 } from "@/lib/clientes";
+
+const CAMPOS_FISCAIS: [keyof ClienteFiscal, string][] = [
+  ["razaoSocial", "Razão social"], ["inscricaoEstadual", "Inscrição Estadual"], ["email", "E-mail para nota"],
+  ["logradouro", "Rua"], ["numero", "Número"], ["complemento", "Complemento"], ["bairro", "Bairro"],
+  ["municipio", "Município"], ["codigoMunicipio", "Código IBGE do município"], ["uf", "UF"], ["cep", "CEP"],
+];
 
 const vazio: Cliente = {
   id: "",
@@ -138,6 +145,22 @@ export function ClienteDialog({
               />
             </div>
           </div>
+
+          <details className="rounded-md border p-3">
+            <summary className="cursor-pointer text-sm font-medium">Dados para nota fiscal (opcional)</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {CAMPOS_FISCAIS.map(([k, rotulo]) => (
+                <div key={k} className={`grid gap-2 ${k === "razaoSocial" || k === "logradouro" ? "sm:col-span-2" : ""}`}>
+                  <Label htmlFor={`cf-${k}`}>{rotulo}</Label>
+                  <Input
+                    id={`cf-${k}`}
+                    value={form.fiscal?.[k] ?? ""}
+                    onChange={(e) => setForm((f) => ({ ...f, fiscal: { ...f.fiscal, [k]: k === "uf" ? e.target.value.toUpperCase().slice(0, 2) : e.target.value } }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </details>
 
           <div className="grid gap-2">
             <Label htmlFor="cvales">Saldo de vales (galões)</Label>
