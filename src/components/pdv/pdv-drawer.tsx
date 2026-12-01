@@ -589,7 +589,7 @@ export function PdvDrawer({
         <DialogHeader className="p-6 pb-2 text-left">
           <DialogTitle className="flex items-center gap-2">
             <ShoppingCart className="size-5 text-primary" />
-            Nova venda / pedido express
+            PDV
           </DialogTitle>
           <DialogDescription>
             Selecione o cliente, monte o carrinho e defina pagamento e entrega.
