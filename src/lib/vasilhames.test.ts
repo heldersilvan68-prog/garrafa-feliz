@@ -1,12 +1,33 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { expandirComposicao, type Produto } from "@/lib/erp";
-import { calcularChegadaCarga, saldoVasilhamesPedido } from "@/lib/vasilhames";
+import { calcularChegadaCarga, prepararAjustePatrimonio, saldoVasilhamesPedido } from "@/lib/vasilhames";
 
 const produtos = [
   { id: "agua", retornavel: true },
   { id: "vasilhame", retornavel: true },
 ] as unknown as Produto[];
+
+describe("edição do patrimônio", () => {
+  const produto = { id: "agua", retornavel: true, patrimonioCascos: 30, estoqueCheio: 12, estoqueVazio: 8 } as Produto;
+  it("salva a quantidade absoluta sem modificar cheios ou vazios", () => {
+    assert.deepEqual(prepararAjustePatrimonio(produto, 50), { patrimonio_cascos: 50 });
+    assert.equal(produto.estoqueCheio, 12);
+    assert.equal(produto.estoqueVazio, 8);
+    assert.equal(produto.patrimonioCascos, 30);
+  });
+  it("permite zerar o patrimônio", () => {
+    assert.deepEqual(prepararAjustePatrimonio(produto, 0), { patrimonio_cascos: 0 });
+  });
+  it("recusa quantidades negativas, fracionadas ou inválidas", () => {
+    for (const quantidade of [-1, 1.5, NaN, Infinity, 2147483648]) {
+      assert.throws(() => prepararAjustePatrimonio(produto, quantidade));
+    }
+  });
+  it("não altera patrimônio de produtos não retornáveis", () => {
+    assert.throws(() => prepararAjustePatrimonio({ ...produto, retornavel: false }, 50));
+  });
+});
 
 describe("avarias na chegada da carga", () => {
   it("Quebra na Fonte reduz só patrimônio e não recebe os quebrados", () => {

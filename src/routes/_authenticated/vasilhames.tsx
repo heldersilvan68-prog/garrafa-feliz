@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowDownLeft, ExternalLink, Recycle } from "lucide-react";
+import { ArrowDownLeft, ExternalLink, Pencil, Recycle } from "lucide-react";
+import { PatrimonioDialog } from "@/components/estoque/patrimonio-dialog";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
@@ -94,6 +95,7 @@ function Vasilhames() {
   const { clientes } = useClientes();
   const { pedidos } = usePedidos();
   const [listaRuaAberta, setListaRuaAberta] = useState(false);
+  const [patrimonioAberto, setPatrimonioAberto] = useState(false);
   const [clienteDetalheId, setClienteDetalheId] = useState<string | null>(null);
   const naRua = useMemo(
     () => clientes.reduce((s, c) => s + (c.vasilhamesRua ?? 0), 0),
@@ -172,34 +174,43 @@ function Vasilhames() {
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map((c) => (
+        {cards.map((c) => {
+          const editarPatrimonio = c.titulo === "Patrimônio Total de Vasilhames";
+          const abrir = c.titulo === "Vasilhames na Rua"
+            ? () => setListaRuaAberta(true)
+            : editarPatrimonio ? () => setPatrimonioAberto(true) : undefined;
+          return (
           <Card
             key={c.titulo}
             className={
-              c.titulo === "Vasilhames na Rua"
+              abrir
                 ? "cursor-pointer border-primary/30 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 : "shadow-[var(--shadow-card)]"
             }
-            role={c.titulo === "Vasilhames na Rua" ? "button" : undefined}
-            tabIndex={c.titulo === "Vasilhames na Rua" ? 0 : undefined}
-            onClick={c.titulo === "Vasilhames na Rua" ? () => setListaRuaAberta(true) : undefined}
+            role={abrir ? "button" : undefined}
+            tabIndex={abrir ? 0 : undefined}
+            onClick={abrir}
             onKeyDown={
-              c.titulo === "Vasilhames na Rua"
+              abrir
                 ? (evento) => {
-                    if (evento.key === "Enter" || evento.key === " ") setListaRuaAberta(true);
+                    if (evento.key === "Enter" || evento.key === " ") {
+                      evento.preventDefault();
+                      abrir();
+                    }
                   }
                 : undefined
             }
           >
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{c.titulo}</CardTitle>
+              <CardTitle className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">{c.titulo}{editarPatrimonio && <Pencil className="size-4 shrink-0" aria-hidden="true" />}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-semibold tabular-nums">{c.valor}</p>
               <p className="mt-1 text-xs text-muted-foreground">{c.nota}</p>
             </CardContent>
           </Card>
-        ))}
+          );
+        })}
       </div>
 
       <Card className="shadow-[var(--shadow-card)]">
@@ -327,6 +338,7 @@ function Vasilhames() {
         </DialogContent>
       </Dialog>
 
+      {patrimonioAberto && <PatrimonioDialog onClose={() => setPatrimonioAberto(false)} />}
       <ClienteDetalhes
         cliente={clienteDetalhe}
         aberto={clienteDetalhe !== null}

@@ -34,3 +34,4 @@
 - Sales cards render no per-record dialog instances; mount only the selected action with controlled shared dialogs and restore trigger focus on close, while indexing search text and grouping filter counts once per data change to avoid repeated work during typing.
 - Keep commission reads separate from cash-session reads under the cash invalidation prefix, and enable commission and Sub-Loja expense/closing queries only in their consuming routes so unrelated navigation does not trigger these historical reads.
 - The fullscreen mobile sidebar must provide a visible SheetClose in its non-scrolling header, so touch users can dismiss navigation without changing pages or needing Escape.
+- Manual returnable-asset corrections use a dedicated stock-provider mutation with an expected previous balance and a pure asset-only patch; never save the whole product or change physical stock during this adjustment.

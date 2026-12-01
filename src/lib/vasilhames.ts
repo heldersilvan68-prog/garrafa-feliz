@@ -113,6 +113,15 @@ export const LABEL_MODO: Record<ModoVenda, string> = {
 
 export const retornaveis = (produtos: Produto[]) => produtos.filter((p) => p.retornavel);
 
+/** Ajuste do ativo: nunca inclui os saldos físicos de cheios ou vazios. */
+export function prepararAjustePatrimonio(produto: Produto, quantidade: number) {
+  if (!produto.retornavel) throw new Error("Selecione um produto retornável.");
+  if (!Number.isInteger(quantidade) || quantidade < 0 || quantidade > 2147483647) {
+    throw new Error("Informe uma quantidade inteira de vasilhames, maior ou igual a zero.");
+  }
+  return { patrimonio_cascos: quantidade };
+}
+
 /** Métricas consolidadas dos vasilhames retornáveis. */
 export function resumoVasilhames(produtos: Produto[], vasilhamesNaRua: number, emTransito: number = 0) {
   const lista = retornaveis(produtos);

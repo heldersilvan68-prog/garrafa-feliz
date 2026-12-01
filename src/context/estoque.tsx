@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { paraMovimentoVasilhame, paraProduto, type ProdutoRow, type VasilhameRow } from "@/lib/mapeadores";
 import { expandirComposicao, type ItemComposicao, type Produto } from "@/lib/erp";
-import { aPrazo, calcularChegadaCarga, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
+import { aPrazo, calcularChegadaCarga, prepararAjustePatrimonio, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
 
 /** Dados completos da chegada de uma carga da fonte. */
 export type ChegadaCarga = {
@@ -65,6 +65,7 @@ type Ctx = {
   entradaEstoque: (id: string, qtd: number, compra?: CompraEntrada) => void;
   moverVazios: (id: string, qtd: number) => void;
   comprarVasilhames: (id: string, qtd: number) => Promise<void>;
+  ajustarPatrimonio: (id: string, qtd: number, anterior: number) => Promise<void>;
   retornoSemEnvase: (id: string, qtd: number) => Promise<void>;
   registrarChegadaCarga: (dados: ChegadaCarga) => Promise<void>;
   registrarAvaria: (dados: {
@@ -331,6 +332,27 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.from("products").update(dados).eq("id", id);
     if (error) throw error;
   };
+
+  const patrimonioMut = useMutacao<{ id: string; qtd: number; anterior: number }>(async ({ id, qtd, anterior }) => {
+    if (!userId) throw new Error("Sessão expirada");
+    const produto = produtos.find((p) => p.id === id);
+    if (!produto) throw new Error("Produto não encontrado.");
+    const ajuste = prepararAjustePatrimonio(produto, qtd);
+    const { data, error } = await supabase.from("products")
+      .update(ajuste)
+      .eq("id", id)
+      .eq("user_id", userId)
+      .eq("retornavel", true)
+      .eq("patrimonio_cascos", anterior)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      invalidar();
+      throw new Error("O patrimônio mudou. Feche e abra novamente para conferir a quantidade atual.");
+    }
+    await queryClient.invalidateQueries({ queryKey: ["produtos"] });
+  }, "Não foi possível ajustar o patrimônio");
 
   // Chegada de mercadoria cheia/recarregada vinda da fonte (O patrimônio NÃO muda)
   const entradaMut = useMutacao<{ id: string; qtd: number; compra?: CompraEntrada }>(
@@ -771,6 +793,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       entradaEstoque: (id, qtd, compra) => entradaMut.mutate({ id, qtd, compra }),
       moverVazios: (id, qtd) => vaziosMut.mutate({ id, qtd }),
       comprarVasilhames: (id, qtd) => comprarMut.mutateAsync({ id, qtd }).then(() => undefined),
+      ajustarPatrimonio: (id, qtd, anterior) => patrimonioMut.mutateAsync({ id, qtd, anterior }).then(() => undefined),
       retornoSemEnvase: (id, qtd) => retornoMut.mutateAsync({ id, qtd }).then(() => undefined),
       registrarChegadaCarga: (dados) => chegadaMut.mutateAsync(dados).then(() => undefined),
       registrarAvaria: (dados) => avariaMut.mutateAsync(dados).then(() => undefined),
@@ -781,7 +804,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
        baixaVenda: (itens, vaziosRecolhidos, vinculo) =>
          baixaMut.mutateAsync({ itens, vaziosRecolhidos, vinculo }).then(() => undefined),
     }),
-    [produtos, movimentos, movimentosQuery.fetchNextPage, movimentosQuery.hasNextPage, movimentosQuery.isFetchingNextPage, emTransitoFonte, isLoading, salvarMut.mutate, removerMut.mutate, entradaMut.mutate, vaziosMut.mutate, comprarMut.mutateAsync, retornoMut.mutateAsync, avariaMut.mutateAsync, devolucaoMut.mutateAsync, estornoMut.mutateAsync, baixaMut.mutate, chegadaMut.mutateAsync],
+    [produtos, movimentos, movimentosQuery.fetchNextPage, movimentosQuery.hasNextPage, movimentosQuery.isFetchingNextPage, emTransitoFonte, isLoading, salvarMut.mutate, removerMut.mutate, entradaMut.mutate, vaziosMut.mutate, comprarMut.mutateAsync, patrimonioMut.mutateAsync, retornoMut.mutateAsync, avariaMut.mutateAsync, devolucaoMut.mutateAsync, estornoMut.mutateAsync, baixaMut.mutate, chegadaMut.mutateAsync],
   );
 
   return (
