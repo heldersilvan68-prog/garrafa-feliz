@@ -10,7 +10,7 @@ export type Compra = {
 };
 
 export type ClienteFiscal = {
-  razaoSocial?: string; inscricaoEstadual?: string; email?: string;
+  cnpj?: string; razaoSocial?: string; inscricaoEstadual?: string; email?: string;
   logradouro?: string; numero?: string; complemento?: string; bairro?: string;
   municipio?: string; codigoMunicipio?: string; uf?: string; cep?: string;
 };
@@ -155,3 +155,17 @@ export const linkWhatsApp = (c: Cliente) =>
 /** Bairro informado ou extraído do endereço ("Rua X, 10 — Centro"). */
 export const bairroDe = (c: Cliente) =>
   c.bairro?.trim() || c.endereco.split("—")[1]?.trim() || "";
+
+/** Monta a linha de endereço exibida no sistema a partir dos campos separados. */
+export function montarEndereco(f: ClienteFiscal = {}) {
+  const rua = [f.logradouro?.trim(), f.numero?.trim()].filter(Boolean).join(", ");
+  const extra = [f.complemento?.trim(), f.municipio?.trim() && `${f.municipio.trim()}${f.uf ? `/${f.uf}` : ""}`].filter(Boolean).join(" — ");
+  return [rua, extra].filter(Boolean).join(" — ");
+}
+
+/** Prepara o formulário: CNPJ antigo salvo em "documento" passa para a aba fiscal. */
+export function separarDocumento(c: Cliente): Cliente {
+  const d = (c.documento ?? "").replace(/\D/g, "");
+  if (d.length === 14 && !c.fiscal?.cnpj) return { ...c, documento: "", fiscal: { ...c.fiscal, cnpj: c.documento } };
+  return c;
+}

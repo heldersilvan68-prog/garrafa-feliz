@@ -64,7 +64,7 @@ function TelaNotaFiscal() {
     if (!ped) return;
     const cli = clientes.find((c) => c.id === ped.clienteId);
     setCliente(cli?.fiscal?.razaoSocial || cli?.nome || ped.clienteNome || "");
-    setDocumento(cli?.documento ?? "");
+    setDocumento(cli?.fiscal?.cnpj || cli?.documento || "");
     setFiscalDest(cli?.fiscal);
     setItens(itensNotaDoPedido(ped.itens));
     setDesconto(ped.desconto ? String(ped.desconto).replace(".", ",") : "");
