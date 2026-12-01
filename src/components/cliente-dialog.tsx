@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { useClientes } from "@/context/clientes";
 import {
@@ -92,8 +93,8 @@ export function ClienteDialog({
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[92vh] w-[95vw] flex-col gap-0 p-0 sm:max-w-3xl">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle>{cliente ? "Editar Cliente" : "Novo Cliente"}</DialogTitle>
           <DialogDescription>
             Dados essenciais de contato. Consumo médio e previsão de recompra são calculados
@@ -101,7 +102,16 @@ export function ClienteDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-2">
+        <Tabs defaultValue="gerais" className="flex min-h-0 flex-1 flex-col gap-0">
+          <TabsList className="mx-6 mt-4 flex h-auto shrink-0 flex-wrap justify-start gap-1 p-1">
+            <TabsTrigger value="gerais">Dados gerais</TabsTrigger>
+            <TabsTrigger value="endereco">Endereço</TabsTrigger>
+            <TabsTrigger value="vales">Vales e parceria</TabsTrigger>
+            <TabsTrigger value="fiscal">Fiscal</TabsTrigger>
+          </TabsList>
+        <div className="min-h-[340px] flex-1 overflow-y-auto px-6 py-4">
+          <TabsContent value="gerais" className="mt-0 grid gap-4">
+          <h3 className="text-sm font-semibold">Dados gerais e contato</h3>
           <div className="grid gap-4 sm:grid-cols-[110px_minmax(0,1fr)]">
             <div className="grid gap-2">
               <Label htmlFor="ccodigo">Código</Label>
@@ -146,22 +156,10 @@ export function ClienteDialog({
             </div>
           </div>
 
-          <details className="rounded-md border p-3">
-            <summary className="cursor-pointer text-sm font-medium">Dados para nota fiscal (opcional)</summary>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {CAMPOS_FISCAIS.map(([k, rotulo]) => (
-                <div key={k} className={`grid gap-2 ${k === "razaoSocial" || k === "logradouro" ? "sm:col-span-2" : ""}`}>
-                  <Label htmlFor={`cf-${k}`}>{rotulo}</Label>
-                  <Input
-                    id={`cf-${k}`}
-                    value={form.fiscal?.[k] ?? ""}
-                    onChange={(e) => setForm((f) => ({ ...f, fiscal: { ...f.fiscal, [k]: k === "uf" ? e.target.value.toUpperCase().slice(0, 2) : e.target.value } }))}
-                  />
-                </div>
-              ))}
-            </div>
-          </details>
+          </TabsContent>
 
+          <TabsContent value="vales" className="mt-0 grid gap-4">
+          <h3 className="text-sm font-semibold">Vales e parceria</h3>
           <div className="grid gap-2">
             <Label htmlFor="cvales">Saldo de vales (galões)</Label>
             <Input
@@ -180,15 +178,7 @@ export function ClienteDialog({
             </p>
           </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="cend">Endereço</Label>
-            <Input
-              id="cend"
-              value={form.endereco}
-              onChange={(e) => set("endereco", e.target.value)}
-              placeholder="Rua, número — bairro"
-            />
-          </div>
+
 
           <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
             <span>
@@ -199,10 +189,39 @@ export function ClienteDialog({
             </span>
             <Switch checked={!!form.parceiro} onCheckedChange={(v) => set("parceiro", v)} />
           </label>
+          </TabsContent>
+          <TabsContent value="endereco" className="mt-0 grid gap-4">
+          <h3 className="text-sm font-semibold">Endereço de entrega</h3>
+          <div className="grid gap-2">
+            <Label htmlFor="cend">Endereço</Label>
+            <Input
+              id="cend"
+              value={form.endereco}
+              onChange={(e) => set("endereco", e.target.value)}
+              placeholder="Rua, número — bairro"
+            />
+          </div>
+          </TabsContent>
+          <TabsContent value="fiscal" className="mt-0 grid gap-3">
+            <h3 className="text-sm font-semibold">Dados para nota fiscal (opcional)</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {CAMPOS_FISCAIS.map(([k, rotulo]) => (
+                <div key={k} className={`grid gap-2 ${k === "razaoSocial" || k === "logradouro" ? "sm:col-span-2" : ""}`}>
+                  <Label htmlFor={`cf-${k}`}>{rotulo}</Label>
+                  <Input
+                    id={`cf-${k}`}
+                    value={form.fiscal?.[k] ?? ""}
+                    onChange={(e) => setForm((f) => ({ ...f, fiscal: { ...f.fiscal, [k]: k === "uf" ? e.target.value.toUpperCase().slice(0, 2) : e.target.value } }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </TabsContent>
         </div>
+        </Tabs>
 
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t border-border bg-background px-6 py-4">
           <Button variant="outline" onClick={() => setAberto(false)}>
             Cancelar
           </Button>
