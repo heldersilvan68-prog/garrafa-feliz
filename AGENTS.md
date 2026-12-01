@@ -33,3 +33,4 @@
 - Management best-seller rankings expand historical item compositions through the existing stock helper and allocate each sale line's revenue by registered component prices, preserving cents without writing stock or asset balances.
 - Sales cards render no per-record dialog instances; mount only the selected action with controlled shared dialogs and restore trigger focus on close, while indexing search text and grouping filter counts once per data change to avoid repeated work during typing.
 - Keep commission reads separate from cash-session reads under the cash invalidation prefix, and enable commission and Sub-Loja expense/closing queries only in their consuming routes so unrelated navigation does not trigger these historical reads.
+- The fullscreen mobile sidebar must provide a visible SheetClose in its non-scrolling header, so touch users can dismiss navigation without changing pages or needing Escape.

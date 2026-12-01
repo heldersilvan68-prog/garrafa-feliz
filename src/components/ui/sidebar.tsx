@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, X } from "lucide-react";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -200,11 +201,16 @@ const Sidebar = React.forwardRef<
             }
             side={side}
           >
-            <SheetHeader className="sr-only">
-              <SheetTitle>Menu principal</SheetTitle>
-              <SheetDescription>Acessos aos módulos do sistema.</SheetDescription>
+            <SheetHeader className="flex shrink-0 flex-row items-center justify-between space-y-0 border-b border-sidebar-border px-4 py-2 text-left">
+              <SheetTitle className="text-base text-sidebar-foreground">Menu principal</SheetTitle>
+              <SheetDescription className="sr-only">Acessos aos módulos do sistema.</SheetDescription>
+              <SheetClose asChild>
+                <Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label="Fechar menu" title="Fechar menu">
+                  <X className="size-5" />
+                </Button>
+              </SheetClose>
             </SheetHeader>
-            <div className="flex h-full w-full flex-col">{children}</div>
+            <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>
           </SheetContent>
         </Sheet>
       );
