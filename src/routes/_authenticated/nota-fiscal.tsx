@@ -11,7 +11,8 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { Campo } from "@/components/ui/campo";
 import { useEstoque } from "@/context/estoque";
 import { brl } from "@/lib/erp";
-import { calcularNota, gerarXmlNota, pendenciasNota, EMITENTE_VAZIO, type Emitente, type ItemNota, type ModeloNota, itensNotaDoPedido } from "@/lib/nota-fiscal";
+import { calcularNota, gerarXmlNota, pendenciasNota, EMITENTE_VAZIO, type Emitente, type ItemNota, type ModeloNota, prepararNotaDoPedido } from "@/lib/nota-fiscal";
+import { indicadorIeCliente, type ClienteFiscal } from "@/lib/clientes";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,22 +64,25 @@ function TelaNotaFiscal() {
   const [rascunho, setRascunho] = useState<Emitente | null>(null);
   const [empresaAberta, setEmpresaAberta] = useState(false);
   const { pedido: pedidoId } = Route.useSearch();
-  const { pedidos } = usePedidos();
-  const { clientes } = useClientes();
+  const { pedidos, carregando: carregandoPedidos } = usePedidos();
+  const { clientes, carregando: carregandoClientes } = useClientes();
   const [carregado, setCarregado] = useState<string | null>(null);
   useEffect(() => {
-    if (!pedidoId || carregado === pedidoId) return;
+    if (!pedidoId || carregado === pedidoId || carregandoPedidos || carregandoClientes) return;
     const ped = pedidos.find((p) => p.id === pedidoId);
     if (!ped) return;
     const cli = clientes.find((c) => c.id === ped.clienteId);
-    setCliente(cli?.fiscal?.razaoSocial || cli?.nome || ped.clienteNome || "");
-    setDocumento(cli?.fiscal?.cnpj || cli?.documento || "");
-    setFiscalDest(cli?.fiscal);
-    setItens(itensNotaDoPedido(ped.itens));
-    setDesconto(ped.desconto ? String(ped.desconto).replace(".", ",") : "");
+    const preparada = prepararNotaDoPedido(ped, cli);
+    setModelo(preparada.modelo);
+    setCliente(preparada.nome);
+    setDocumento(preparada.documento);
+    setFiscalDest(preparada.fiscal);
+    setItens(preparada.itens);
+    setDesconto(preparada.desconto ? String(preparada.desconto).replace(".", ",") : "");
     setCarregado(pedidoId);
     toast.success(`Nota preenchida com a venda #${ped.numero}.`);
-  }, [pedidoId, pedidos, clientes, carregado]);
+  }, [pedidoId, pedidos, clientes, carregado, carregandoPedidos, carregandoClientes]);
+  const setDest = (campo: keyof ClienteFiscal, valor: string) => setFiscalDest((f) => ({ ...f, [campo]: valor }));
   const emitenteQ = useQuery({
     queryKey: ["fiscal_emitente", user?.id],
     enabled: !!user,
@@ -189,6 +193,21 @@ function TelaNotaFiscal() {
           </Campo>
           <Campo label="Cliente" htmlFor="nf-cliente"><Input id="nf-cliente" value={cliente} onChange={(e) => setCliente(e.target.value)} placeholder="Consumidor final" /></Campo>
           <Campo label="CPF/CNPJ" htmlFor="nf-doc"><Input id="nf-doc" value={documento} onChange={(e) => setDocumento(e.target.value)} /></Campo>
+          {modelo === "55" && <>
+            <Campo label="Tipo de Contribuinte (Indicador IE)" htmlFor="nf-indicador-ie">
+              <select id="nf-indicador-ie" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={indicadorIeCliente(fiscalDest)} onChange={(e) => {
+                const v = e.target.value;
+                if (v !== "1" && v !== "2" && v !== "9") return;
+                setFiscalDest((f) => ({ ...f, indicadorIe: v, ...(v === "2" ? { inscricaoEstadual: "" } : {}) }));
+              }}>
+                <option value="1">1 - Contribuinte ICMS</option><option value="2">2 - Contribuinte Isento de IE</option><option value="9">9 - Não Contribuinte</option>
+              </select>
+            </Campo>
+            <Campo label="Inscrição Estadual" htmlFor="nf-ie"><Input id="nf-ie" disabled={indicadorIeCliente(fiscalDest) === "2"} required={indicadorIeCliente(fiscalDest) === "1"} value={fiscalDest?.inscricaoEstadual ?? ""} onChange={(e) => setDest("inscricaoEstadual", e.target.value)} /></Campo>
+            {([
+              ["email", "E-mail"], ["codigoMunicipio", "Código IBGE do município"], ["logradouro", "Rua"], ["numero", "Número"], ["complemento", "Complemento"], ["bairro", "Bairro"], ["cep", "CEP"], ["municipio", "Cidade"], ["uf", "UF"],
+            ] as const).map(([campo, label]) => <Campo key={campo} label={label} htmlFor={`nf-dest-${campo}`}><Input id={`nf-dest-${campo}`} value={fiscalDest?.[campo] ?? ""} onChange={(e) => setDest(campo, e.target.value)} /></Campo>)}
+          </>}
         </CardContent>
       </Card>
       <Card>
@@ -208,8 +227,8 @@ function TelaNotaFiscal() {
                 {nota.linhas.map((l, i) => (
                   <TableRow key={i} className="border-b">
                     <TableCell className="p-2">{l.nome}</TableCell><TableCell>{l.ncm || "—"}</TableCell><TableCell>{l.cstCsosn || "—"}</TableCell><TableCell>{l.cfop || "—"}</TableCell><TableCell>{l.unidade}</TableCell>
-                    <TableCell><Input aria-label="Quantidade" defaultValue={l.qtd} onChange={(e) => mudar(i, "qtd", e.target.value)} /></TableCell>
-                    <TableCell><Input aria-label="Valor unitário" defaultValue={l.preco} onChange={(e) => mudar(i, "preco", e.target.value)} /></TableCell>
+                    <TableCell><Input aria-label="Quantidade" value={l.qtd} onChange={(e) => mudar(i, "qtd", e.target.value)} /></TableCell>
+                    <TableCell><Input aria-label="Valor unitário" value={l.preco} onChange={(e) => mudar(i, "preco", e.target.value)} /></TableCell>
                     <TableCell className="text-right">{brl(l.total)}</TableCell>
                     <TableCell><Button variant="ghost" size="icon" aria-label="Remover item" onClick={() => setItens((x) => x.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></Button></TableCell>
                   </TableRow>

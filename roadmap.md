@@ -81,3 +81,8 @@
 - [x] Indicador IE com opções 1, 2 e 9 e validação de inscrição estadual
 - [x] Consulta BrasilAPI por CNPJ preenchendo dados fiscais e endereço existente
 - [x] Validar consulta, erros e aplicação do indicador no XML de testes
+
+# Nota automática a partir da venda
+- [x] Selecionar NF-e para CNPJ fiscal e NFC-e para CPF ou cliente padrão
+- [x] Carregar destinatário completo, itens, preços comerciais exatos e desconto
+- [x] Testar regras e conferir o atalho em venda concluída e recarregamento da nota

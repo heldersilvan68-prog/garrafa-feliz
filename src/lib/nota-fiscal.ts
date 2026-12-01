@@ -1,5 +1,6 @@
 import type { Produto } from "@/lib/erp";
-import { indicadorIeCliente, pendenciaIeCliente, type ClienteFiscal } from "@/lib/clientes";
+import { indicadorIeCliente, pendenciaIeCliente, type ClienteFiscal, type Cliente } from "@/lib/clientes";
+import { quantidadeComercialItem, type Pedido } from "@/lib/pedidos";
 
 export type ItemNota = { produtoId: string; qtd: number; preco: number };
 
@@ -98,13 +99,29 @@ export function gerarXmlNota(o: {
 /** Converte os itens de uma venda em itens de nota, na quantidade comercial vendida e com o mesmo total da linha. */
 export function itensNotaDoPedido(itens: import("./pedidos").ItemPedido[]): ItemNota[] {
   return itens.map((i) => {
-    const qtd = i.embalagem === "fardo" && (i.quantidadeEmbalagens ?? 0) > 0 ? i.quantidadeEmbalagens ?? 0 : i.qtd;
-    const total =
-      i.embalagem === "fardo" && (i.quantidadeEmbalagens ?? 0) > 0 && i.precoEmbalagem !== undefined
-        ? (i.quantidadeEmbalagens ?? 0) * i.precoEmbalagem
-        : i.qtd * i.precoUnit;
-    return { produtoId: i.produtoId, qtd, preco: qtd > 0 ? Math.round((total / qtd) * 100) / 100 : i.precoUnit };
+    const qtd = quantidadeComercialItem(i);
+    const preco = i.embalagem === "fardo" && (i.quantidadeEmbalagens ?? 0) > 0
+      ? i.precoEmbalagem ?? (qtd > 0 ? i.qtd * i.precoUnit / qtd : i.precoUnit)
+      : i.precoUnit;
+    return { produtoId: i.produtoId, qtd, preco };
   });
+}
+
+/** One preparation path for all sale-to-invoice entry points. */
+export function prepararNotaDoPedido(pedido: Pedido, cliente?: Cliente) {
+  const cnpj = cliente?.fiscal?.cnpj?.trim() ?? "";
+  const empresa = cnpj.length > 0;
+  const fiscal: ClienteFiscal = empresa
+    ? { ...cliente?.fiscal, indicadorIe: indicadorIeCliente(cliente?.fiscal) }
+    : { indicadorIe: "9" };
+  return {
+    modelo: empresa ? "55" as const : "65" as const,
+    nome: empresa ? cliente?.fiscal?.razaoSocial?.trim() || cliente?.nome || pedido.clienteNome : cliente?.nome || pedido.clienteNome || "CLIENTE PADRÃO",
+    documento: empresa ? cnpj : cliente?.documento?.trim() ?? "",
+    fiscal,
+    itens: itensNotaDoPedido(pedido.itens),
+    desconto: pedido.desconto ?? 0,
+  };
 }
 
 function enderDest(f?: import("./clientes").ClienteFiscal) {
