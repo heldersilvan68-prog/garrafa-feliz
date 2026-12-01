@@ -89,7 +89,16 @@ type Linha = {
 /** Cliente padrão das vendas de balcão sem cadastro. */
 const CONSUMIDOR_FINAL = "Consumidor Final / Balcão";
 
-export function PdvDrawer({ children }: { children: ReactNode }) {
+export function PdvDrawer({
+  children,
+  telaCheia = false,
+  onFechar,
+}: {
+  children?: ReactNode;
+  /** Abre a venda ocupando a tela inteira (tela PDV); continua aberta após cada venda. */
+  telaCheia?: boolean;
+  onFechar?: () => void;
+}) {
   const { produtos, baixaVenda } = useEstoque();
   const { clientes, registrarCompra, ajustarDivida, ajustarVasilhames, ajustarVales, ajustarCredito } =
     useClientes();
@@ -104,7 +113,7 @@ export function PdvDrawer({ children }: { children: ReactNode }) {
     ...new Set([...(metodosAtivos as FormaPagamento[]), "Vale" as FormaPagamento]),
   ];
 
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(telaCheia);
   const [busca, setBusca] = useState("");
   const [clienteId, setClienteId] = useState("");
   const [endereco, setEndereco] = useState("");
@@ -550,7 +559,7 @@ export function PdvDrawer({ children }: { children: ReactNode }) {
       });
       if (imprimirApos) setPedidoImprimir(pedido);
       limpar();
-      setAberto(false);
+      if (!telaCheia) setAberto(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar o pedido.");
     } finally {
@@ -566,10 +575,17 @@ export function PdvDrawer({ children }: { children: ReactNode }) {
         // Fechar por X, "Cancelar" ou clique fora zera o formulário por completo.
         if (!v) limpar();
         setAberto(v);
+        if (!v) onFechar?.();
       }}
     >
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-w-6xl rounded-3xl p-0 shadow-2xl max-h-[90vh] overflow-hidden flex flex-col gap-0">
+      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
+      <DialogContent
+        className={
+          telaCheia
+            ? "w-screen max-w-none sm:max-w-none h-dvh max-h-dvh rounded-none p-0 overflow-hidden flex flex-col gap-0"
+            : "max-w-6xl rounded-3xl p-0 shadow-2xl max-h-[90vh] overflow-hidden flex flex-col gap-0"
+        }
+      >
         <DialogHeader className="p-6 pb-2 text-left">
           <DialogTitle className="flex items-center gap-2">
             <ShoppingCart className="size-5 text-primary" />
