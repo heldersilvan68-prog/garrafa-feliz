@@ -64,3 +64,7 @@
 - [x] Organizar saúde financeira, equilíbrio estimado e decisões em abas
 - [x] Validar cálculos, filtros e navegação com dados reais
 - [x] Cadastro fiscal e códigos de barras no produto
+
+## Nota fiscal e leitor
+- [x] Tela de nota fiscal com dados fiscais e impressão
+- [x] Leitor de código de barras no PDV

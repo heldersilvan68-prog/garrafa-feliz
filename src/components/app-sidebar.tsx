@@ -22,6 +22,7 @@ import {
   Wallet,
   
   Monitor,
+  FileText,
 } from "lucide-react";
 import {
   Sidebar,
@@ -50,6 +51,7 @@ const grupos = [
     itens: [
       { titulo: "PDV", url: "/pdv", icon: Monitor },
       { titulo: "Vendas", url: "/pedidos", icon: ShoppingCart },
+      { titulo: "Nota fiscal", url: "/nota-fiscal", icon: FileText },
       
       { titulo: "Caixa", url: "/caixa", icon: Wallet },
       { titulo: "Produtos", url: "/produtos", icon: Package },

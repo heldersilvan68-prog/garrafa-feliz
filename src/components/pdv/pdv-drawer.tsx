@@ -225,6 +225,19 @@ export function PdvDrawer({
     );
   };
 
+  /** Leitor de código de barras: busca pelo código cadastrado ou EAN e adiciona 1 ao carrinho. */
+  const lerCodigo = (codigo: string) => {
+    const c = codigo.trim();
+    if (!c) return;
+    const p = produtos.find((x) => (x.codigosBarras ?? []).includes(c) || x.fiscal?.ean === c);
+    if (!p) {
+      toast.error(`Nenhum produto com o código ${c}.`);
+      return;
+    }
+    adicionarLinha(p.id, 1);
+    toast.success(`${p.nome} adicionado.`);
+  };
+
   /** Prévia do total do card antes de adicionar (usa os seletores atuais). */
   const totalPrevia = (id: string, qtdUnidades: number) =>
     totalLinha({
@@ -235,11 +248,11 @@ export function PdvDrawer({
     });
 
   /** Adiciona a variação escolhida como uma nova linha do pedido. */
-  const adicionarLinha = (id: string) => {
+  const adicionarLinha = (id: string, qtdForcada?: number) => {
     const p = produtos.find((x) => x.id === id);
     if (!p) return;
     const passo = passoDe(id);
-    const bruto = Math.max(0, Math.floor(Number((qtds[id] ?? "").replace(",", ".")) || 0));
+    const bruto = qtdForcada ?? Math.max(0, Math.floor(Number((qtds[id] ?? "").replace(",", ".")) || 0));
     if (bruto <= 0) {
       toast.error("Informe a quantidade antes de adicionar.");
       return;
@@ -606,6 +619,20 @@ export function PdvDrawer({
           <div className="grid gap-6 pb-4 lg:grid-cols-[1.15fr_1fr]">
             {/* Cliente + produtos */}
             <div className="flex flex-col gap-4">
+              <Campo label="Código de barras (leitor)" htmlFor="pdv-codigo-barras">
+                <Input
+                  id="pdv-codigo-barras"
+                  autoFocus={telaCheia}
+                  placeholder="Passe o leitor ou digite o código e Enter"
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    lerCodigo(e.currentTarget.value);
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </Campo>
               <div className="flex flex-col gap-2">
                 <Campo
                   label="Cliente (opcional — nome, telefone ou código)"
