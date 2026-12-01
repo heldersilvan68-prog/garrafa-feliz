@@ -10,10 +10,24 @@ export type Compra = {
 };
 
 export type ClienteFiscal = {
+  indicadorIe?: "1" | "2" | "9";
   cnpj?: string; razaoSocial?: string; inscricaoEstadual?: string; email?: string;
   logradouro?: string; numero?: string; complemento?: string; bairro?: string;
   municipio?: string; codigoMunicipio?: string; uf?: string; cep?: string;
 };
+
+/** Preserve legacy registrations while allowing an explicit SEFAZ indicator. */
+export function indicadorIeCliente(f: ClienteFiscal = {}): "1" | "2" | "9" {
+  if (f.indicadorIe === "1" || f.indicadorIe === "2" || f.indicadorIe === "9") return f.indicadorIe;
+  if (f.inscricaoEstadual?.trim().toUpperCase() === "ISENTO") return "2";
+  return /\d/.test(f.inscricaoEstadual ?? "") ? "1" : "9";
+}
+
+export function pendenciaIeCliente(f: ClienteFiscal = {}): string | null {
+  return indicadorIeCliente(f) === "1" && !/\d/.test(f.inscricaoEstadual ?? "")
+    ? "Informe a Inscrição Estadual para Contribuinte ICMS."
+    : null;
+}
 
 export type Cliente = {
   id: string;

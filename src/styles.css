@@ -186,6 +186,149 @@
   }
 }
 
+/* Mobile adaptations stay below the existing desktop breakpoints. */
+@media screen and (max-width: 767px) {
+  .app-main {
+    padding: 1rem 0.75rem calc(5.5rem + env(safe-area-inset-bottom));
+  }
+  .app-header {
+    min-height: calc(3.5rem + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+  }
+  .mobile-navigation {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  button, a[data-slot="button"], [role="combobox"], [role="tab"],
+  [role="menuitem"], [role="option"], [data-sidebar="menu-button"] {
+    min-height: 44px;
+  }
+  button:has(svg):not(:has(span)), [data-sidebar="trigger"],
+  [data-app-dialog] > button:last-child {
+    min-width: 44px;
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  textarea, select, [role="combobox"] {
+    min-height: 44px;
+    font-size: 16px;
+    min-width: 0;
+  }
+  input, textarea, select { max-width: 100%; }
+  [role="tablist"] {
+    max-width: 100%;
+    height: auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    width: fit-content;
+  }
+  [role="tab"] { white-space: normal; }
+  .app-main h1 { overflow-wrap: anywhere; }
+  .app-main .grid > *, [data-app-dialog] .grid > * { min-width: 0; }
+  [data-app-dialog] [data-dialog-footer] {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    gap: 0.5rem;
+    background: var(--background);
+  }
+  .app-main [class*="flex-row"]:has(> button) > div:first-child { min-width: 0; }
+
+  /* The same records/actions become labelled cards; no duplicate data paths. */
+  .responsive-table-container { overflow: visible; }
+  .responsive-table, .responsive-table > tbody, .responsive-table > tfoot {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .responsive-table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .responsive-table > tbody > tr, .responsive-table > tfoot > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-block: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+  }
+  .responsive-table tr > td {
+    display: block;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    height: auto;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .responsive-table tr > td:first-child,
+  .responsive-table tr > td:last-child,
+  .responsive-table tr > td[colspan] { grid-column: 1 / -1; }
+  .responsive-table tr > td[data-label]:not([data-label=""]):not([colspan])::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .responsive-table.text-history-foreground tr > td::before { color: var(--history-foreground); }
+  .responsive-table td:last-child > .flex { flex-wrap: wrap; justify-content: flex-start; }
+
+  [data-app-dialog] {
+    max-width: calc(100vw - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+    overflow-y: auto;
+    border-radius: 8px;
+  }
+  [data-mobile-fullscreen] {
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    transform: none;
+    translate: 0 0;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    animation: none;
+  }
+  [data-mobile-fullscreen] > div:first-child { padding-right: 3.75rem; }
+  [data-mobile-fullscreen] .grid { grid-template-columns: minmax(0, 1fr); }
+  [data-mobile-fullscreen] .grid > * { grid-column: auto; }
+  [data-mobile-fullscreen] [data-mobile-inline-grid] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  label:has(input[type="checkbox"]), label:has([role="checkbox"]), label:has([role="switch"]) {
+    min-height: 44px;
+  }
+  [data-mobile-fullscreen] [data-dialog-footer] {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: auto;
+    padding: 0.75rem;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--background);
+    border-top: 1px solid var(--border);
+  }
+  [data-mobile-fullscreen] [data-dialog-footer] > * { min-width: 0; margin: 0; }
+  [data-mobile-fullscreen] [data-dialog-footer] button { height: auto; white-space: normal; }
+  [data-pdv-dialog] [data-dialog-footer] > :last-child { grid-column: 1 / -1; }
+  [data-mobile-fullscreen] [role="tablist"] { margin-inline: 1rem; }
+}
+
 /* ===== Comprovante térmico 80mm ===== */
 #area-comprovante {
   position: absolute;

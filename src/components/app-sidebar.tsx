@@ -35,6 +35,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 const grupos = [
@@ -79,6 +80,7 @@ const grupos = [
 
 
 export function AppSidebar() {
+  const { setOpenMobile } = useSidebar();
   const { user, sair } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (r) => r.location.pathname });
@@ -112,7 +114,7 @@ export function AppSidebar() {
                       isActive={pathname === item.url || (item.url !== "/" && pathname.startsWith(item.url + "/"))}
                       tooltip={item.titulo}
                     >
-                      <Link to={item.url}>
+                      <Link to={item.url} onClick={() => setOpenMobile(false)}>
                         <item.icon />
                         <span>{item.titulo}</span>
                       </Link>

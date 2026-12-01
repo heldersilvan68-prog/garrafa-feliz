@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Campo } from "@/components/ui/campo";
 import { useEstoque } from "@/context/estoque";
 import { brl } from "@/lib/erp";
@@ -34,12 +35,19 @@ const deLinha = (r: Record<string, unknown> | null): Emitente =>
 export const Route = createFileRoute("/_authenticated/nota-fiscal")({
   validateSearch: (s: Record<string, unknown>): { pedido?: string } =>
     typeof s["pedido"] === "string" ? { pedido: s["pedido"] } : {},
-  head: () => ({ meta: [{ title: "Nota fiscal" }] }),
+  head: () => ({ meta: [
+    { title: "Nota fiscal — AquaERP" },
+    { name: "description", content: "Prepare NFC-e e NF-e com dados fiscais dos clientes e produtos, XML de testes e impressão." },
+    { property: "og:title", content: "Nota fiscal — AquaERP" },
+    { property: "og:description", content: "Notas NFC-e e NF-e em homologação com itens, totais e dados fiscais cadastrados." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: TelaNotaFiscal,
 });
 
 const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
 function TelaNotaFiscal() {
   const { produtos } = useEstoque();
@@ -105,7 +113,7 @@ function TelaNotaFiscal() {
     setItens((l) => l.map((x, k) => (k === i ? { ...x, [campo]: Number(v.replace(",", ".")) || 0 } : x)));
 
   const gerarXml = async () => {
-    const falta = pendenciasNota(emitente, nota.linhas, modelo, documento);
+    const falta = pendenciasNota(emitente, nota.linhas, modelo, documento, fiscalDest);
     if (falta.length) return toast.error(`Falta preencher: ${falta.join(", ")}`);
     const xml = gerarXmlNota({ modelo, emitente, ...nota, destinatario: { nome: cliente, documento, fiscal: fiscalDest } });
     const numero = modelo === "65" ? emitente.proximoNfce : emitente.proximoNfe;
@@ -132,9 +140,11 @@ function TelaNotaFiscal() {
     const f = document.createElement("iframe");
     f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
     document.body.appendChild(f);
-    const d = f.contentWindow!.document;
+    const janela = f.contentWindow;
+    if (!janela) { f.remove(); return; }
+    const d = janela.document;
     d.open(); d.write(html); d.close();
-    f.contentWindow!.focus(); f.contentWindow!.print();
+    janela.focus(); janela.print();
     setTimeout(() => f.remove(), 1000);
   };
 
@@ -143,10 +153,10 @@ function TelaNotaFiscal() {
       <h1 className="text-2xl font-bold">Nota fiscal</h1>
       <Card>
         <CardHeader>
-          <button type="button" className="flex w-full items-center justify-between text-left" aria-expanded={empresaAberta} onClick={() => setEmpresaAberta((v) => !v)}>
+          <Button variant="ghost" type="button" className="h-auto w-full justify-between whitespace-normal px-0 text-left" aria-expanded={empresaAberta} onClick={() => setEmpresaAberta((v) => !v)}>
             <CardTitle>Dados fiscais da empresa</CardTitle>
             <ChevronDown className={`size-5 transition-transform ${empresaAberta ? "rotate-180" : ""}`} />
-          </button>
+          </Button>
         </CardHeader>
         {empresaAberta && <CardContent className="grid gap-3 sm:grid-cols-3">
           {CAMPOS.map(([k, rotulo]) => (
@@ -163,7 +173,7 @@ function TelaNotaFiscal() {
           <Campo label="Próximo número NFC-e" htmlFor="emit-nnfce"><Input id="emit-nnfce" type="number" value={emitente.proximoNfce} onChange={(e) => setE("proximoNfce", Number(e.target.value) || 1)} /></Campo>
           <Campo label="Série NF-e" htmlFor="emit-snfe"><Input id="emit-snfe" type="number" value={emitente.serieNfe} onChange={(e) => setE("serieNfe", Number(e.target.value) || 1)} /></Campo>
           <Campo label="Próximo número NF-e" htmlFor="emit-nnfe"><Input id="emit-nnfe" type="number" value={emitente.proximoNfe} onChange={(e) => setE("proximoNfe", Number(e.target.value) || 1)} /></Campo>
-          <div className="flex items-end sm:col-span-3">
+          <div className="flex flex-col gap-3 sm:col-span-3 sm:flex-row sm:items-end">
             <Button disabled={!rascunho} onClick={async () => { if (await salvarEmitente(emitente)) toast.success("Dados da empresa salvos."); }}>Salvar dados da empresa</Button>
             <span className="ml-3 text-sm text-muted-foreground">Ambiente: testes (homologação). Sem serviço emissor, a nota não é enviada à SEFAZ.</span>
           </div>
@@ -192,21 +202,21 @@ function TelaNotaFiscal() {
             <Button onClick={adicionar}>Adicionar item</Button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="border-b text-left"><th className="p-2">Produto</th><th>NCM</th><th>CST/CSOSN</th><th>CFOP</th><th>Un</th><th className="w-20">Qtd</th><th className="w-28">Valor un.</th><th className="text-right">Total</th><th /></tr></thead>
-              <tbody>
+            <Table className="w-full text-sm">
+              <TableHeader><TableRow className="border-b text-left"><TableHead className="p-2">Produto</TableHead><TableHead>NCM</TableHead><TableHead>CST/CSOSN</TableHead><TableHead>CFOP</TableHead><TableHead>Un</TableHead><TableHead className="w-20">Qtd</TableHead><TableHead className="w-28">Valor un.</TableHead><TableHead className="text-right">Total</TableHead><TableHead /></TableRow></TableHeader>
+              <TableBody>
                 {nota.linhas.map((l, i) => (
-                  <tr key={i} className="border-b">
-                    <td className="p-2">{l.nome}</td><td>{l.ncm || "—"}</td><td>{l.cstCsosn || "—"}</td><td>{l.cfop || "—"}</td><td>{l.unidade}</td>
-                    <td><Input aria-label="Quantidade" defaultValue={l.qtd} onChange={(e) => mudar(i, "qtd", e.target.value)} /></td>
-                    <td><Input aria-label="Valor unitário" defaultValue={l.preco} onChange={(e) => mudar(i, "preco", e.target.value)} /></td>
-                    <td className="text-right">{brl(l.total)}</td>
-                    <td><Button variant="ghost" size="icon" aria-label="Remover item" onClick={() => setItens((x) => x.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></Button></td>
-                  </tr>
+                  <TableRow key={i} className="border-b">
+                    <TableCell className="p-2">{l.nome}</TableCell><TableCell>{l.ncm || "—"}</TableCell><TableCell>{l.cstCsosn || "—"}</TableCell><TableCell>{l.cfop || "—"}</TableCell><TableCell>{l.unidade}</TableCell>
+                    <TableCell><Input aria-label="Quantidade" defaultValue={l.qtd} onChange={(e) => mudar(i, "qtd", e.target.value)} /></TableCell>
+                    <TableCell><Input aria-label="Valor unitário" defaultValue={l.preco} onChange={(e) => mudar(i, "preco", e.target.value)} /></TableCell>
+                    <TableCell className="text-right">{brl(l.total)}</TableCell>
+                    <TableCell><Button variant="ghost" size="icon" aria-label="Remover item" onClick={() => setItens((x) => x.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></Button></TableCell>
+                  </TableRow>
                 ))}
-                {!nota.linhas.length && <tr><td colSpan={9} className="p-4 text-center text-muted-foreground">Nenhum item.</td></tr>}
-              </tbody>
-            </table>
+                {!nota.linhas.length && <TableRow><TableCell colSpan={9} className="p-4 text-center text-muted-foreground">Nenhum item.</TableCell></TableRow>}
+              </TableBody>
+            </Table>
           </div>
           <div className="ml-auto flex w-full max-w-xs flex-col gap-2">
             <div className="flex justify-between"><span>Subtotal</span><span>{brl(nota.subtotal)}</span></div>

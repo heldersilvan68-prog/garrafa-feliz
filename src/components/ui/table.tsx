@@ -2,11 +2,30 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+const TableLabels = React.createContext<string[]>([]);
+
+function textOf(node: React.ReactNode): string {
+  return React.Children.toArray(node).map((child) => {
+    if (typeof child === "string" || typeof child === "number") return String(child);
+    return React.isValidElement<{ children?: React.ReactNode }>(child) ? textOf(child.props.children) : "";
+  }).join("");
+}
+
+function headingsOf(node: React.ReactNode): string[] {
+  return React.Children.toArray(node).flatMap((child): string[] => {
+    if (!React.isValidElement<{ children?: React.ReactNode }>(child)) return [];
+    if (child.type === TableHead) return [textOf(child.props.children)];
+    return headingsOf(child.props.children);
+  });
+}
+
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
-    </div>
+  ({ className, children, ...props }, ref) => (
+    <TableLabels.Provider value={headingsOf(children)}>
+      <div className="responsive-table-container relative w-full overflow-auto">
+        <table ref={ref} className={cn("responsive-table w-full caption-bottom text-sm", className)} {...props}>{children}</table>
+      </div>
+    </TableLabels.Provider>
   ),
 );
 Table.displayName = "Table";
@@ -40,7 +59,16 @@ const TableFooter = React.forwardRef<
 TableFooter.displayName = "TableFooter";
 
 const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
-  ({ className, ...props }, ref) => (
+  ({ className, children, ...props }, ref) => {
+    const labels = React.useContext(TableLabels);
+    let column = 0;
+    const cells = React.Children.map(children, (child) => {
+      if (!React.isValidElement<React.TdHTMLAttributes<HTMLTableCellElement>>(child) || child.type !== TableCell) return child;
+      const label = labels[column] ?? "";
+      column += child.props.colSpan ?? 1;
+      return React.cloneElement(child, { "data-label": label } as React.TdHTMLAttributes<HTMLTableCellElement>);
+    });
+    return (
     <tr
       ref={ref}
       className={cn(
@@ -48,8 +76,9 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
         className,
       )}
       {...props}
-    />
-  ),
+    >{cells}</tr>
+    );
+  },
 );
 TableRow.displayName = "TableRow";
 

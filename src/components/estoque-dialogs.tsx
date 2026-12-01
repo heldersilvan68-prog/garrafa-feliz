@@ -656,15 +656,15 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
+      <DialogContent data-mobile-fullscreen="" className="max-h-[90vh] max-w-2xl overflow-y-auto max-md:flex max-md:flex-col max-md:gap-0 max-md:overflow-hidden max-md:p-0">
+        <DialogHeader className="max-md:shrink-0 max-md:p-4">
           <DialogTitle>Registrar Chegada da Carga</DialogTitle>
           <DialogDescription>
             Entrada dos cheios, compra de vasilhames, avarias, vazios retornados e pagamentos em um só lugar.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-2 sm:grid-cols-2">
+        <div className="grid gap-4 py-2 sm:grid-cols-2 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:p-4">
           <Campo label="Produto" className="sm:col-span-2">
             <Select value={id} onValueChange={setId}>
               <SelectTrigger>

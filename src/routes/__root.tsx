@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppSidebar } from "@/components/app-sidebar";
+import { MobileNavigation } from "@/components/mobile-navigation";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { AppProviders } from "@/components/app-providers";
@@ -111,7 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Estoque Geral— AquaERP" },
       {
         name: "description",
@@ -127,8 +128,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Estoque Geral — AquaERP" },
       { name: "twitter:description", content: "Vendas, despesas, lucro líquido, fiado, vasilhames na rua e cobertura de estoque da distribuidora em um só painel." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/9583ced8-afc8-4eae-b866-5a771158e210/id-preview-147b4f6c--fcf406ee-9155-4e29-b4cf-5416a12ea1a6.lovable.app-1785544555716.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/9583ced8-afc8-4eae-b866-5a771158e210/id-preview-147b4f6c--fcf406ee-9155-4e29-b4cf-5416a12ea1a6.lovable.app-1785544555716.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -173,17 +172,18 @@ function Layout() {
       <div className="flex min-h-screen w-full bg-background">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur">
-            <SidebarTrigger />
+          <header className="app-header sticky top-0 z-10 grid h-14 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur sm:flex">
+            <SidebarTrigger aria-label="Abrir ou recolher menu" />
             <span className="truncate text-sm font-medium text-muted-foreground">
               Distribuidora · Estoque, Pedidos e Clientes
             </span>
           </header>
-          <main className="min-w-0 flex-1 p-4 md:p-8">
+          <main className="app-main min-w-0 flex-1 p-4 md:p-8">
             {/* Required: nested routes render here. */}
             <Outlet />
           </main>
         </div>
+        <MobileNavigation />
       </div>
     </SidebarProvider>
   );

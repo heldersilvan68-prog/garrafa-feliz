@@ -263,14 +263,14 @@ function RelatoriosPage() {
 
   return (
     <div className="flex flex-col gap-4 print:gap-3">
-      <header className="flex flex-nowrap items-center gap-3">
-        <div className="min-w-0 flex-shrink-0">
+      <header className="grid min-w-0 grid-cols-1 items-center gap-3 md:flex md:flex-nowrap">
+        <div className="min-w-0 md:flex-shrink-0">
           <h1 className="text-2xl font-semibold tracking-tight">Relatórios gerenciais</h1>
           <p className="text-sm text-muted-foreground">
             Período: {rotuloFaixa(faixa)} · dados em tempo real do banco
           </p>
         </div>
-        <div className="ml-auto flex flex-nowrap items-center gap-2 print:hidden">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:ml-auto md:flex md:flex-nowrap print:hidden">
           <FiltroPeriodo estado={periodoEstado} />
           <Button variant="outline" onClick={imprimir}>
             <Printer className="size-4" /> Imprimir / PDF

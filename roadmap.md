@@ -70,3 +70,14 @@
 - [x] Leitor de código de barras no PDV
 - [x] NFC-e e NF-e: dados da empresa e XML em modo de testes
 - [ ] Ligar a um serviço emissor (aguarda o usuário contratar)
+
+# Experiência para celular
+- [x] Menu recolhível e navegação inferior com PDV, Vendas, Vasilhames e Mais
+- [x] Listas em cartões no celular sem alterar tabelas no computador
+- [x] Janelas de venda, produto e carga em tela cheia com ações acessíveis
+- [x] Campos de 16px, áreas de toque de 44px e validação em celular/computador
+
+# Complementos fiscais de clientes
+- [x] Indicador IE com opções 1, 2 e 9 e validação de inscrição estadual
+- [x] Consulta BrasilAPI por CNPJ preenchendo dados fiscais e endereço existente
+- [x] Validar consulta, erros e aplicação do indicador no XML de testes

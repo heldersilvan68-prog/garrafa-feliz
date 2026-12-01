@@ -1,4 +1,5 @@
 import type { Produto } from "@/lib/erp";
+import { indicadorIeCliente, pendenciaIeCliente, type ClienteFiscal } from "@/lib/clientes";
 
 export type ItemNota = { produtoId: string; qtd: number; preco: number };
 
@@ -41,12 +42,12 @@ export const EMITENTE_VAZIO: Emitente = {
 };
 
 const COD_UF: Record<string, number> = { RO: 11, AC: 12, AM: 13, RR: 14, PA: 15, AP: 16, TO: 17, MA: 21, PI: 22, CE: 23, RN: 24, PB: 25, PE: 26, AL: 27, SE: 28, BA: 29, MG: 31, ES: 32, RJ: 33, SP: 35, PR: 41, SC: 42, RS: 43, MS: 50, MT: 51, GO: 52, DF: 53 };
-const xesc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
+const xesc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c] ?? c);
 const dig = (s: string) => s.replace(/\D/g, "");
 const n2 = (v: number) => v.toFixed(2);
 
 /** Lista o que falta para gerar a nota (dados da empresa e códigos fiscais dos itens). */
-export function pendenciasNota(e: Emitente, linhas: LinhaNota[], modelo: ModeloNota, docDest: string) {
+export function pendenciasNota(e: Emitente, linhas: LinhaNota[], modelo: ModeloNota, docDest: string, fiscalDest?: ClienteFiscal) {
   const p: string[] = [];
   if (dig(e.cnpj).length !== 14) p.push("CNPJ da empresa");
   if (!e.inscricaoEstadual) p.push("Inscrição Estadual");
@@ -60,6 +61,8 @@ export function pendenciasNota(e: Emitente, linhas: LinhaNota[], modelo: ModeloN
     if (!l.cstCsosn) p.push(`CST/CSOSN de ${l.nome}`);
   }
   if (modelo === "55" && ![11, 14].includes(dig(docDest).length)) p.push("CPF/CNPJ do destinatário (obrigatório na NF-e)");
+  const pendenciaIe = pendenciaIeCliente(fiscalDest);
+  if (pendenciaIe) p.push("Inscrição Estadual do destinatário (Contribuinte ICMS)");
   return p;
 }
 
@@ -75,8 +78,11 @@ export function gerarXmlNota(o: {
   const tpAmb = e.ambiente === "producao" ? 1 : 2;
   const crt = e.regimeTributario === "normal" ? 3 : 1;
   const doc = dig(o.destinatario?.documento ?? "");
+  const indicadorIe = indicadorIeCliente(o.destinatario?.fiscal);
+  const pendenciaIe = pendenciaIeCliente(o.destinatario?.fiscal);
+  if (doc && pendenciaIe) throw new Error(pendenciaIe);
   const dest = doc
-    ? `<dest>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${xesc(tpAmb === 2 ? "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL" : o.destinatario?.nome || "CONSUMIDOR")}</xNome>${enderDest(o.destinatario?.fiscal)}${dig(o.destinatario?.fiscal?.inscricaoEstadual ?? "") ? `<indIEDest>1</indIEDest><IE>${dig(o.destinatario?.fiscal?.inscricaoEstadual ?? "")}</IE>` : "<indIEDest>9</indIEDest>"}${o.destinatario?.fiscal?.email ? `<email>${xesc(o.destinatario.fiscal.email)}</email>` : ""}</dest>`
+    ? `<dest>${doc.length === 14 ? `<CNPJ>${doc}</CNPJ>` : `<CPF>${doc}</CPF>`}<xNome>${xesc(tpAmb === 2 ? "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL" : o.destinatario?.nome || "CONSUMIDOR")}</xNome>${enderDest(o.destinatario?.fiscal)}<indIEDest>${indicadorIe}</indIEDest>${indicadorIe === "1" ? `<IE>${dig(o.destinatario?.fiscal?.inscricaoEstadual ?? "")}</IE>` : ""}${o.destinatario?.fiscal?.email ? `<email>${xesc(o.destinatario.fiscal.email)}</email>` : ""}</dest>`
     : "";
   const rateio = o.subtotal > 0 ? o.desconto / o.subtotal : 0;
   const dets = linhas.map((l, i) => {

@@ -24,11 +24,11 @@ export function FiltroPeriodo({
   const { periodo, setPeriodo, custom, setCustom } = estado;
 
   return (
-    <div className={cn("flex flex-wrap items-end gap-2", className)}>
-      <div className="grid gap-2">
+    <div className={cn("flex min-w-0 flex-wrap items-end gap-2", className)}>
+      <div className="grid min-w-0 max-w-full gap-2">
         {comRotulos ? <Label>Período</Label> : null}
         <Select value={periodo} onValueChange={(v) => setPeriodo(v as PeriodoId)}>
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger className="w-[180px] max-w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -594,6 +594,8 @@ export function PdvDrawer({
     >
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent
+        data-mobile-fullscreen=""
+        data-pdv-dialog=""
         className={
           telaCheia
             ? "w-screen max-w-none sm:max-w-none h-dvh max-h-dvh rounded-none p-0 overflow-hidden flex flex-col gap-0"
@@ -616,7 +618,7 @@ export function PdvDrawer({
           </div>
         )}
 
-        <ScrollArea className="flex-1 overflow-y-auto px-6 py-2">
+        <ScrollArea className="min-h-0 flex-1 overflow-y-auto px-6 py-2">
           <div className="grid gap-6 pb-4 lg:grid-cols-[1.15fr_1fr]">
             {/* Cliente + produtos */}
             <div className="flex flex-col gap-4">
@@ -1268,7 +1270,7 @@ export function PdvDrawer({
           </div>
         </ScrollArea>
 
-        <DialogFooter className="flex-row justify-end gap-2 border-t p-6 pt-2">
+        <DialogFooter className="shrink-0 flex-row justify-end gap-2 border-t bg-background p-6 pt-2">
           <DialogClose asChild>
             <Button variant="outline">Cancelar</Button>
           </DialogClose>

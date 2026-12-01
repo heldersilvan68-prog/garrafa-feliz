@@ -91,7 +91,7 @@ function Financeiro() {
             DRE simplificado, lucro, despesas e histórico de fechamento de caixa.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:items-center">
           <Button asChild variant="outline">
             <Link to="/despesas">
               <Receipt className="size-4" /> Gestão de Despesas

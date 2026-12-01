@@ -184,7 +184,7 @@ export function ProdutoDialog({
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="flex max-h-[92vh] w-[95vw] flex-col gap-0 p-0 sm:max-w-4xl">
+      <DialogContent data-mobile-fullscreen="" className="flex max-h-[92vh] w-[95vw] flex-col gap-0 p-0 sm:max-w-4xl">
         <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle>{produto ? "Editar Produto" : "Novo Produto"}</DialogTitle>
           <DialogDescription>
@@ -202,7 +202,7 @@ export function ProdutoDialog({
             <TabsTrigger value="fiscal">Fiscal</TabsTrigger>
             <TabsTrigger value="barras">Códigos de barras</TabsTrigger>
           </TabsList>
-        <div className="min-h-[420px] flex-1 overflow-y-auto px-6 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 sm:min-h-[420px]">
           <TabsContent value="gerais" className="mt-0">
             <h3 className="mb-3 text-sm font-semibold">Dados gerais e identificação</h3>
             <div className="grid gap-4">
@@ -467,7 +467,7 @@ export function ProdutoDialog({
                 />
               </Campo>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className={`rounded-lg border p-3 ${margem < 0 ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"}`}>
                 <p className="text-xs text-muted-foreground">Margem real praticada</p>
                 <p className={`text-2xl font-bold tabular-nums ${margem < 0 ? "text-destructive" : "text-success"}`}>{margem.toFixed(2)}%</p>
