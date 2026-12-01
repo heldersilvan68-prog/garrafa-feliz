@@ -15,3 +15,12 @@ it("subtotal soma itens e total desconta o desconto", () => {
 it("desconto nunca deixa o total negativo", () => {
   assert.equal(calcularNota([{ produtoId: "a", qtd: 1, preco: 10 }], [p], 50).total, 0);
 });
+
+import { gerarXmlNota, pendenciasNota, EMITENTE_VAZIO } from "@/lib/nota-fiscal";
+it("XML leva modelo, NCM, CFOP e total; NF-e exige documento do destinatário", () => {
+  const n = calcularNota([{ produtoId: "a", qtd: 2, preco: 10 }], [{ ...p, fiscal: { ncm: "22011000", cfop: "5102", cstCsosn: "102" } } as Produto]);
+  const xml = gerarXmlNota({ modelo: "65", emitente: EMITENTE_VAZIO, ...n });
+  assert.ok(xml.includes("<mod>65</mod>") && xml.includes("<NCM>22011000</NCM>") && xml.includes("<CFOP>5102</CFOP>") && xml.includes("<vNF>20.00</vNF>"));
+  assert.ok(pendenciasNota(EMITENTE_VAZIO, n.linhas, "55", "").some((x) => x.includes("destinatário")));
+  assert.ok(!pendenciasNota(EMITENTE_VAZIO, n.linhas, "65", "").some((x) => x.includes("destinatário")));
+});

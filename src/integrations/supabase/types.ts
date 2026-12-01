@@ -658,6 +658,75 @@ export type Database = {
           },
         ]
       }
+      fiscal_emitente: {
+        Row: {
+          ambiente: string
+          bairro: string
+          cep: string
+          cnpj: string
+          codigo_municipio: string
+          inscricao_estadual: string
+          logradouro: string
+          municipio: string
+          nome_fantasia: string
+          numero: string
+          proximo_nfce: number
+          proximo_nfe: number
+          razao_social: string
+          regime_tributario: string
+          serie_nfce: number
+          serie_nfe: number
+          telefone: string
+          uf: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ambiente?: string
+          bairro?: string
+          cep?: string
+          cnpj?: string
+          codigo_municipio?: string
+          inscricao_estadual?: string
+          logradouro?: string
+          municipio?: string
+          nome_fantasia?: string
+          numero?: string
+          proximo_nfce?: number
+          proximo_nfe?: number
+          razao_social?: string
+          regime_tributario?: string
+          serie_nfce?: number
+          serie_nfe?: number
+          telefone?: string
+          uf?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ambiente?: string
+          bairro?: string
+          cep?: string
+          cnpj?: string
+          codigo_municipio?: string
+          inscricao_estadual?: string
+          logradouro?: string
+          municipio?: string
+          nome_fantasia?: string
+          numero?: string
+          proximo_nfce?: number
+          proximo_nfe?: number
+          razao_social?: string
+          regime_tributario?: string
+          serie_nfce?: number
+          serie_nfe?: number
+          telefone?: string
+          uf?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           cmv: number | null

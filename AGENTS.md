@@ -25,3 +25,4 @@
 - The Sub-Loja module reads the historical `order_items.sub_loja` and `order_items.cmv` snapshots, allocates mixed-order revenue and payments by item share, and keeps its expenses and daily closings separate from the main cash register.
 - Enter selects the primary dialog action before checking availability and never falls back to secondary/dismissive actions; a capture guard blocks focused dismiss controls to prevent losing drafts.
 - Main-store cash, revenue, DRE, reports and performance read `pedidosLoja` (`pedidosLojaPrincipal` in `src/lib/sub-loja.ts`), which strips Sub-Loja items and scales payments by the same share, so Sub-Loja sales count only in the Sub-Loja tab.
+- Fiscal XML (NFC-e 65 / NF-e 55) is built by the pure `gerarXmlNota` in `src/lib/nota-fiscal.ts` from `fiscal_emitente` and product fiscal data; real signing/SEFAZ transmission must go through a contracted emitter service, never client-side.

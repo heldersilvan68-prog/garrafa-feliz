@@ -78,6 +78,13 @@
       "when": 1796082162025,
       "tag": "0010_produto_codigos_barras",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796084003976,
+      "tag": "0011_emitente_fiscal",
+      "breakpoints": true
     }
   ]
 }

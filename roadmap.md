@@ -68,3 +68,5 @@
 ## Nota fiscal e leitor
 - [x] Tela de nota fiscal com dados fiscais e impressão
 - [x] Leitor de código de barras no PDV
+- [x] NFC-e e NF-e: dados da empresa e XML em modo de testes
+- [ ] Ligar a um serviço emissor (aguarda o usuário contratar)
