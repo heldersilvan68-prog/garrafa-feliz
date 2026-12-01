@@ -78,6 +78,11 @@ export type DadosFiscaisProduto = {
   observacoes?: string;
 };
 
+/** Preenche somente a origem ausente no rascunho do cadastro. */
+export function fiscalProdutoComPadrao(fiscal?: DadosFiscaisProduto): DadosFiscaisProduto {
+  return { ...fiscal, origem: fiscal?.origem?.trim() || "0" };
+}
+
 /** Item da composição de estoque de uma modalidade (baixa individual). */
 export type ItemComposicao = { produtoId: string; qtd: number };
 

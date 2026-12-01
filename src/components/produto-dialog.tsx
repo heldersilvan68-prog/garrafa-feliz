@@ -30,6 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { arquivoParaMiniatura } from "@/lib/imagem";
 import {
   CATEGORIAS_SUGERIDAS,
+  fiscalProdutoComPadrao,
   brl,
   margemReal,
   medidaPrincipal,
@@ -89,7 +90,10 @@ export function ProdutoDialog({
 }) {
   const { salvar, produtos } = useEstoque();
   const [aberto, setAberto] = useState(false);
-  const [form, setForm] = useState<Produto>(produto ?? vazio);
+  const [form, setForm] = useState<Produto>(() => ({
+    ...(produto ?? vazio),
+    fiscal: fiscalProdutoComPadrao(produto?.fiscal),
+  }));
   const [quantidadeAtual, setQuantidadeAtual] = useState(0);
   const [quantidadeMinima, setQuantidadeMinima] = useState(0);
   const arquivoRef = useRef<HTMLInputElement>(null);
@@ -97,7 +101,7 @@ export function ProdutoDialog({
   useEffect(() => {
     if (aberto) {
       const inicial = produto ?? vazio;
-      setForm(inicial);
+      setForm({ ...inicial, fiscal: fiscalProdutoComPadrao(inicial.fiscal) });
       setQuantidadeAtual(daUnidadeInterna(inicial.estoqueCheio, inicial));
       setQuantidadeMinima(daUnidadeInterna(inicial.estoqueMinimo, inicial));
     }
