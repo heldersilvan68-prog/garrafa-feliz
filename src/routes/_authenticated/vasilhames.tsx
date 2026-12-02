@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowDownLeft, ExternalLink, Pencil, Recycle } from "lucide-react";
+import { ArrowDownLeft, ExternalLink, Recycle } from "lucide-react";
 import { PatrimonioDialog } from "@/components/estoque/patrimonio-dialog";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -202,7 +202,7 @@ function Vasilhames() {
             }
           >
             <CardHeader className="pb-2">
-              <CardTitle className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">{c.titulo}{editarPatrimonio && <Pencil className="size-4 shrink-0" aria-hidden="true" />}</CardTitle>
+              <CardTitle className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">{c.titulo}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-semibold tabular-nums">{c.valor}</p>
