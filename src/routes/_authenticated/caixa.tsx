@@ -522,7 +522,7 @@ function CaixaPage() {
             <MovimentoDialog tipo="sangria" />
             <FecharCaixaDialog
               esperado={esperado}
-              esperadoPix={vendasPix}
+              esperadoPix={pixEsperadoConta}
               esperadoCartao={cartaoTotal}
             />
           </div>

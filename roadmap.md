@@ -130,3 +130,9 @@
 - [x] Reproduzir o campo zerado após o envio real de 50 vazios
 - [x] Impedir compras e chegadas antigas de consumirem os novos envios
 - [x] Testar o cálculo e conferir os 50 vazios na chegada da carga no computador e Safari mobile, sem gravar movimentações
+
+# Conferência de PIX no fechamento
+- [x] Reproduzir R$ 40 no resumo e R$ 47 na janela de fechamento
+- [x] Usar o mesmo PIX esperado da conta na conferência e no registro da diferença
+- [x] Testar saídas e recebimentos PIX e conferir R$ 40 nas duas telas e diferença zero no computador e Safari mobile, sem fechar o caixa real
+- [x] Auditar cálculo compartilhado, gravação, histórico e Tesouraria; preservar caixas já fechados
