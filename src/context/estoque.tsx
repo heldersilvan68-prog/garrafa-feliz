@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { paraMovimentoVasilhame, paraProduto, type ProdutoRow, type VasilhameRow } from "@/lib/mapeadores";
 import { expandirComposicao, type ItemComposicao, type Produto } from "@/lib/erp";
-import { aPrazo, calcularChegadaCarga, prepararAjustePatrimonio, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
+import { aPrazo, calcularChegadaCarga, prepararAjustePatrimonio, saldosNaFonte, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
 
 /** Dados completos da chegada de uma carga da fonte. */
 export type ChegadaCarga = {
@@ -59,6 +59,7 @@ type Ctx = {
   temMaisMovimentos: boolean;
   carregandoMaisMovimentos: boolean;
   emTransitoFonte: number;
+  emTransitoPorProduto: Record<string, number>;
   carregando: boolean;
   salvar: (p: Produto) => void;
   remover: (id: string) => void;
@@ -129,25 +130,29 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
     () => movimentosQuery.data?.pages.flat() ?? [],
     [movimentosQuery.data],
   );
-  const { data: emTransitoFonte = 0 } = useQuery({
+  const { data: emTransitoPorProduto = {} } = useQuery({
     queryKey: ["movimentos-vasilhames", "saldo-transito", userId],
     enabled: !!userId,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("returnable_movements")
-        .select("tipo,qtd,motivo")
-        .in("tipo", ["envasado", "entrada", "retorno_sem_envase", "avaria_cheio"]);
-      if (error) throw error;
-      return (data ?? []).reduce((saldo, movimento) => {
-        if (movimento.tipo === "envasado") return saldo + movimento.qtd;
-        if (movimento.tipo === "avaria_cheio")
-          return movimento.motivo?.startsWith(PREFIXO_AVARIA_CARGA) ? saldo - movimento.qtd : saldo;
-        return saldo - movimento.qtd;
-      }, 0);
+      const movimentosFonte: Parameters<typeof saldosNaFonte>[0] = [];
+      for (let inicio = 0; ; inicio += 1000) {
+        const { data, error } = await supabase
+          .from("returnable_movements")
+          .select("product_id,tipo,qtd,motivo")
+          .in("tipo", ["envasado", "entrada", "retorno_sem_envase", "avaria_cheio"])
+          .order("id")
+          .range(inicio, inicio + 999);
+        if (error) throw error;
+        movimentosFonte.push(...(data ?? []).map((m) => ({ ...m, produtoId: m.product_id })));
+        if ((data?.length ?? 0) < 1000) break;
+      }
+      return saldosNaFonte(movimentosFonte);
     },
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
+
+  const emTransitoFonte = Object.values(emTransitoPorProduto).reduce((total, saldo) => total + saldo, 0);
 
   const invalidar = () => {
     queryClient.invalidateQueries({ queryKey: ["produtos"] });
@@ -787,6 +792,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       temMaisMovimentos: movimentosQuery.hasNextPage,
       carregandoMaisMovimentos: movimentosQuery.isFetchingNextPage,
       emTransitoFonte: Math.max(0, emTransitoFonte),
+      emTransitoPorProduto,
       carregando: isLoading,
       salvar: (p) => salvarMut.mutate(p),
       remover: (id) => removerMut.mutate(id),
@@ -804,7 +810,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
        baixaVenda: (itens, vaziosRecolhidos, vinculo) =>
          baixaMut.mutateAsync({ itens, vaziosRecolhidos, vinculo }).then(() => undefined),
     }),
-    [produtos, movimentos, movimentosQuery.fetchNextPage, movimentosQuery.hasNextPage, movimentosQuery.isFetchingNextPage, emTransitoFonte, isLoading, salvarMut.mutate, removerMut.mutate, entradaMut.mutate, vaziosMut.mutate, comprarMut.mutateAsync, patrimonioMut.mutateAsync, retornoMut.mutateAsync, avariaMut.mutateAsync, devolucaoMut.mutateAsync, estornoMut.mutateAsync, baixaMut.mutate, chegadaMut.mutateAsync],
+    [produtos, movimentos, movimentosQuery.fetchNextPage, movimentosQuery.hasNextPage, movimentosQuery.isFetchingNextPage, emTransitoFonte, emTransitoPorProduto, isLoading, salvarMut.mutate, removerMut.mutate, entradaMut.mutate, vaziosMut.mutate, comprarMut.mutateAsync, patrimonioMut.mutateAsync, retornoMut.mutateAsync, avariaMut.mutateAsync, devolucaoMut.mutateAsync, estornoMut.mutateAsync, baixaMut.mutate, chegadaMut.mutateAsync],
   );
 
   return (

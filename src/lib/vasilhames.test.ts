@@ -1,12 +1,32 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { expandirComposicao, type Produto } from "@/lib/erp";
-import { calcularChegadaCarga, prepararAjustePatrimonio, saldoVasilhamesPedido } from "@/lib/vasilhames";
+import { calcularChegadaCarga, prepararAjustePatrimonio, saldoVasilhamesPedido, saldosNaFonte } from "@/lib/vasilhames";
 
 const produtos = [
   { id: "agua", retornavel: true },
   { id: "vasilhame", retornavel: true },
 ] as unknown as Produto[];
+
+describe("quantidade da carga enviada à fonte", () => {
+  it("usa os vazios enviados de cada produto, descontando os que já retornaram", () => {
+    assert.deepEqual(saldosNaFonte([
+      { produtoId: "agua", tipo: "envasado", qtd: 100, motivo: null },
+      { produtoId: "agua", tipo: "entrada", qtd: 60, motivo: null },
+      { produtoId: "agua", tipo: "retorno_sem_envase", qtd: 5, motivo: null },
+      { produtoId: "agua", tipo: "avaria_cheio", qtd: 2, motivo: "[Carga] Quebra na Fonte" },
+      { produtoId: "agua", tipo: "avaria_cheio", qtd: 7, motivo: "Quebra Interna no Depósito" },
+      { produtoId: "outro", tipo: "envasado", qtd: 20, motivo: null },
+    ]), { agua: 33, outro: 20 });
+  });
+  it("não usa vazios do depósito ou compras novas como carga enviada", () => {
+    assert.deepEqual(saldosNaFonte([
+      { produtoId: "agua", tipo: "recolhido", qtd: 80, motivo: null },
+      { produtoId: "agua", tipo: "compra", qtd: 30, motivo: null },
+    ]), { agua: 0 });
+    assert.deepEqual(saldosNaFonte([]), {});
+  });
+});
 
 describe("edição do patrimônio", () => {
   const produto = { id: "agua", retornavel: true, patrimonioCascos: 30, estoqueCheio: 12, estoqueVazio: 8 } as Produto;

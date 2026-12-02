@@ -16,7 +16,7 @@
 - Expense chart colors use semantic category tokens and a shared color resolver so slices and legends always match.
 - The performance module derives read-only analytics from the existing ERP providers in a pure shared calculator, with URL-backed periods and tabs; this preserves realtime updates, tenant access and testable formulas without duplicating persisted financial data.
 - Performance break-even is an explicitly estimated constant-operating-cost scenario, not a fixed/variable-cost accounting result; current records do not classify those costs or snapshot historical product costs.
-- Arrival forms and stock persistence share the pure arrival calculator in `src/lib/vasilhames.ts` so receipt, damage and transit quantities cannot diverge.
+- Arrival forms and stock persistence share the pure arrival calculator in `src/lib/vasilhames.ts` so receipt, damage and transit quantities cannot diverge; load per-product source balances from the complete movement history.
 - Sale creation and editing share voucher payment normalization and quantity calculation in `src/lib/vales.ts`; persist redemption counts for quantity-based cancellation and read the latest client balance before applying deltas.
 - ABC client and product views classify the existing performance revenue rankings through the pure calculator in `src/lib/curva-abc.ts`; keep period and tab selection URL-backed and never persist derived classes.
 - Receipt preview and printing share `TextoCupom` and the pure allowlisted parser in `src/lib/cupom-template.ts`; parse styling from templates only, render substituted data as escaped text, and preserve literal whitespace and tag-free/empty templates.

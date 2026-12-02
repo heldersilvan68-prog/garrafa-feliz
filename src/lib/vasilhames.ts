@@ -82,6 +82,18 @@ export const MOTIVOS_AVARIA = [
 /** Prefixo das avarias ocorridas na carga (saem do saldo em trânsito na fonte). */
 export const PREFIXO_AVARIA_CARGA = "[Carga]";
 
+/** Saldo por produto enviado à fonte, descontando chegadas, retornos e perdas na carga. */
+export function saldosNaFonte(movimentos: Array<{ produtoId: string | null; tipo: string; qtd: number; motivo: string | null }>) {
+  const saldos: Record<string, number> = {};
+  for (const m of movimentos) {
+    if (!m.produtoId) continue;
+    const delta = m.tipo === "envasado" ? m.qtd
+      : m.tipo === "entrada" || m.tipo === "retorno_sem_envase" || (m.tipo === "avaria_cheio" && m.motivo?.startsWith(PREFIXO_AVARIA_CARGA)) ? -m.qtd : 0;
+    saldos[m.produtoId] = (saldos[m.produtoId] ?? 0) + delta;
+  }
+  return saldos;
+}
+
 /** Filtros do histórico de movimentações. */
 export const FILTROS_HISTORICO: Record<"geral" | "cargas" | "rua", TipoMovVasilhame[] | null> = {
   geral: null,

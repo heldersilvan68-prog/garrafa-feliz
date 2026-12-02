@@ -538,12 +538,12 @@ const partesOk = (partes: Parte[], total: number) =>
   Math.abs(partes.reduce((s, p) => s + p.valor, 0) - total) < 0.005;
 
 export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNode; produtoId?: string }) {
-  const { produtos, registrarChegadaCarga } = useEstoque();
+  const { produtos, registrarChegadaCarga, emTransitoPorProduto } = useEstoque();
   const vasilhames = produtos.filter((p) => p.retornavel);
   const [aberto, setAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [id, setId] = useState(produtoId ?? vasilhames[0]?.id ?? "");
-  const [qtd, setQtd] = useState("0");
+  const [qtd, setQtd] = useState<string | null>(null);
   const [custoEnvase, setCustoEnvase] = useState(0);
   const [pgEnvase, setPgEnvase] = useState<Parte[]>([{ forma: "PIX", valor: 0 }]);
   const [vencimento, setVencimento] = useState(hojeISO());
@@ -560,7 +560,8 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   const [novosComo, setNovosComo] = useState<"cheio" | "vazio">("vazio");
 
   const produto = vasilhames.find((p) => p.id === id);
-  const enviados = Math.max(0, Math.floor(Number(qtd) || 0));
+  const quantidadeCarga = qtd ?? String(Math.max(0, emTransitoPorProduto[id] ?? 0));
+  const enviados = Math.max(0, Math.floor(Number(quantidadeCarga) || 0));
   const avulsa = enviados === 0;
   const nQuebra = Math.max(0, Math.floor(Number(quebrados) || 0));
   const nRetorno = avulsa ? 0 : Math.max(0, Math.floor(Number(retornados) || 0));
@@ -576,7 +577,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   const perdaTotal = perdaTotalManual ?? r2(nQuebra * perdaUnit);
   const totalNovos = novoTotalManual ?? r2(nNovos * novoUnit);
 
-  // Ao abrir/trocar de produto, sugere os vazios disponíveis sem sobrescrever edição manual.
+  // Sugere o saldo enviado à fonte; atualizações do saldo não apagam a edição manual.
   useEffect(() => {
     if (!aberto || !produto) return;
     setCustoEnvase(produto.custoEnvase || 0);
@@ -584,7 +585,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
     setNovoUnit(produto.custoCasco || 0);
     setPerdaTotalManual(null);
     setNovoTotalManual(null);
-    setQtd(String(produto.estoqueVazio));
+    setQtd(null);
   }, [aberto, produto?.id]);
 
   const resetar = () => {
@@ -681,7 +682,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
           </Campo>
 
           <Campo label="Quantidade da carga enviada" htmlFor="qtdChegada" dica="Use 0 para registrar só avaria avulsa ou compra.">
-            <Input id="qtdChegada" type="number" min={0} value={qtd} onChange={(e) => setQtd(e.target.value)} />
+            <Input id="qtdChegada" type="number" min={0} value={quantidadeCarga} onChange={(e) => setQtd(e.target.value)} />
           </Campo>
           {!avulsa && (
             <>
