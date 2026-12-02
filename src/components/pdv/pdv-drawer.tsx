@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useLeitorPdv } from "@/hooks/use-leitor-pdv";
 import { ProdutoFoto } from "@/components/produto-foto";
 import { ChevronDown, ChevronUp, Loader2, Plus, Printer, ShoppingCart, Ticket, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -116,6 +117,9 @@ export function PdvDrawer({
 
   const [aberto, setAberto] = useState(telaCheia);
   const [busca, setBusca] = useState("");
+  const [codigoBarras, setCodigoBarras] = useState("");
+  const clienteInput = useRef<HTMLInputElement>(null);
+  const tituloPdv = useRef<HTMLHeadingElement>(null);
   const [clienteId, setClienteId] = useState("");
   const [endereco, setEndereco] = useState("");
   // Linhas do pedido (variações independentes) e quantidade pendente por card.
@@ -238,6 +242,11 @@ export function PdvDrawer({
     adicionarLinha(p.id, 1);
     toast.success(`${p.nome} adicionado.`);
   };
+
+  useLeitorPdv(aberto && !isSubmitting, (codigo) => {
+    setCodigoBarras(codigo);
+    lerCodigo(codigo);
+  });
 
   /** Prévia do total do card antes de adicionar (usa os seletores atuais). */
   const totalPrevia = (id: string, qtdUnidades: number) =>
@@ -419,6 +428,7 @@ export function PdvDrawer({
     setPacoteValorUnit("");
     setParcelas([{ forma: "PIX", valor: "" }]);
     setBusca("");
+    setCodigoBarras("");
     setClienteId("");
     setEndereco("");
   };
@@ -596,6 +606,15 @@ export function PdvDrawer({
       <DialogContent
         data-mobile-fullscreen=""
         data-pdv-dialog=""
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          // No celular, não abrir o teclado virtual sem um toque do usuário.
+          if (window.matchMedia("(max-width: 768px), (pointer: coarse)").matches) {
+            tituloPdv.current?.focus({ preventScroll: true });
+          } else {
+            clienteInput.current?.focus({ preventScroll: true });
+          }
+        }}
         className={
           telaCheia
             ? "w-screen min-w-0 max-w-none sm:w-screen sm:max-w-none h-dvh sm:h-dvh max-h-dvh rounded-none sm:rounded-none p-0 overflow-hidden flex flex-col gap-0"
@@ -603,7 +622,7 @@ export function PdvDrawer({
         }
       >
         <DialogHeader className="p-6 pb-2 text-left">
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle ref={tituloPdv} tabIndex={-1} className="flex items-center gap-2">
             <ShoppingCart className="size-5 text-primary" />
             PDV
           </DialogTitle>
@@ -625,14 +644,15 @@ export function PdvDrawer({
               <Campo label="Código de barras (leitor)" htmlFor="pdv-codigo-barras">
                 <Input
                   id="pdv-codigo-barras"
-                  autoFocus={telaCheia}
+                  value={codigoBarras}
+                  onChange={(e) => setCodigoBarras(e.target.value)}
                   placeholder="Passe o leitor ou digite o código e Enter"
                   onKeyDown={(e) => {
                     if (e.key !== "Enter") return;
                     e.preventDefault();
                     e.stopPropagation();
                     lerCodigo(e.currentTarget.value);
-                    e.currentTarget.value = "";
+                    setCodigoBarras("");
                   }}
                 />
               </Campo>
@@ -648,6 +668,7 @@ export function PdvDrawer({
                       </PopoverTrigger>
                       <Input
                         id="pdv-cliente"
+                        ref={clienteInput}
                         className="pr-10"
                         placeholder={`Buscar cliente ou deixe vazio (${CONSUMIDOR_FINAL})`}
                         value={busca}

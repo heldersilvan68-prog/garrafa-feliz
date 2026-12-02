@@ -35,3 +35,4 @@
 - Keep commission reads separate from cash-session reads under the cash invalidation prefix, and enable commission and Sub-Loja expense/closing queries only in their consuming routes so unrelated navigation does not trigger these historical reads.
 - The fullscreen mobile sidebar must provide a visible SheetClose in its non-scrolling header, so touch users can dismiss navigation without changing pages or needing Escape.
 - Manual returnable-asset corrections use a dedicated stock-provider mutation with an expected previous balance and a pure asset-only patch; never save the whole product or change physical stock during this adjustment.
+- PDV scanner detection uses a pure timing parser and an open-dialog capture listener; ignore editable fields and consume scanner Enter before global confirmation to prevent accidental sales.

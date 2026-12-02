@@ -111,3 +111,8 @@
 - [x] Registrar cada nota gerada no banco com status e arquivo XML
 - [x] Criar tela de Notas Emitidas com lista, status e download do arquivo
 - [x] Testar registro, status e download com dados reais
+
+# Foco e leitor automático do PDV
+- [x] Focar Cliente no computador sem abrir teclado sozinho no celular
+- [x] Detectar scanner fora dos campos sem interferir no Enter ou digitação manual
+- [x] Testar detecção e inclusão no carrinho sem salvar vendas
