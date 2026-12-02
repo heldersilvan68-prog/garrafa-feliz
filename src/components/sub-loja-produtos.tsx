@@ -13,7 +13,7 @@ export function SubLojaProdutos({ produtos, ranking }: { produtos: Produto[]; ra
         <TableHead>Produto</TableHead><TableHead>Tipo</TableHead><TableHead className="text-right">Vendidos</TableHead>
         <TableHead className="text-right">Faturamento</TableHead><TableHead className="text-right">Custo (CMV)</TableHead>
         <TableHead className="text-right">Lucro bruto</TableHead><TableHead className="text-right">Margem</TableHead>
-        <TableHead className="text-right">Estoque atual / mínimo</TableHead><TableHead className="text-right">A repor</TableHead>
+        <TableHead className="text-right">Estoque atual / mínimo</TableHead><TableHead className="text-right">A repor (vendido no período)</TableHead>
         <TableHead className="text-right">Custo da reposição</TableHead>
       </TableRow></TableHeader>
       <TableBody>{linhas.map((linha) => <TableRow key={linha.produto.id}>

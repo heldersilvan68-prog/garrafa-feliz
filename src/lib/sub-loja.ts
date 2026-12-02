@@ -293,17 +293,18 @@ export type RankingProdutoSubLoja = {
   lucro: number;
 };
 
-/** Catálogo vinculado atual, inclusive sem vendas; reposição usa o estoque mínimo em unidades internas. */
+/** Catálogo vinculado atual, inclusive sem vendas; a reposição é a quantidade vendida no período. */
 export function indicadoresProdutosSubLoja(produtos: Produto[], ranking: RankingProdutoSubLoja[]) {
   const porId = new Map(ranking.map((linha) => [linha.produtoId, linha]));
   return produtos.filter((produto) => produto.subLoja).map((produto) => {
     const resultado = porId.get(produto.id);
     const faturamento = resultado?.faturamento ?? 0;
     const lucroBruto = resultado?.lucro ?? 0;
-    const repor = Math.max(0, produto.estoqueMinimo - produto.estoqueCheio);
+    const vendidos = resultado?.quantidade ?? 0;
+    const repor = Math.max(0, vendidos);
     return {
       produto,
-      vendidos: resultado?.quantidade ?? 0,
+      vendidos,
       faturamento,
       cmv: resultado?.cmv ?? 0,
       lucroBruto,

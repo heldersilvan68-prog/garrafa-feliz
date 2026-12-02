@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Produto } from "@/lib/erp";
-import { indicadoresProdutosSubLoja, rankingProdutosSubLoja } from "@/lib/sub-loja";
+import { indicadoresProdutosSubLoja, rankingProdutosSubLoja, type RankingProdutoSubLoja } from "@/lib/sub-loja";
 import type { Pedido } from "@/lib/pedidos";
 
 const produto: Produto = {
@@ -13,6 +13,10 @@ const produto: Produto = {
 };
 const faixa = { inicio: "2026-12-01", fim: "2026-12-31" };
 
+const vendido = (quantidade: number): RankingProdutoSubLoja[] => [
+  { produtoId: "sub", nome: produto.nome, quantidade, faturamento: quantidade * 5, cmv: quantidade * 2, lucro: quantidade * 3 },
+];
+
 describe("Produtos vinculados à Sub-Loja", () => {
   it("inclui os vinculados sem vendas e exclui os da loja principal", () => {
     const linhas = indicadoresProdutosSubLoja([produto, { ...produto, id: "principal", subLoja: false }], []);
@@ -21,14 +25,15 @@ describe("Produtos vinculados à Sub-Loja", () => {
     assert.equal(linhas[0]?.faturamento, 0);
     assert.equal(linhas[0]?.lucroBruto, 0);
     assert.equal(linhas[0]?.margem, null);
+    assert.equal(linhas[0]?.repor, 0);
+    assert.equal(linhas[0]?.custoReposicao, 0);
   });
-  it("repõe até o mínimo e calcula o custo por caixa mais unidades restantes", () => {
-    const [linha] = indicadoresProdutosSubLoja([produto], []);
+  it("repõe a quantidade vendida no período, em caixas mais unidades restantes", () => {
+    const [linha] = indicadoresProdutosSubLoja([produto], vendido(14));
     assert.equal(linha?.repor, 14);
     assert.equal(linha?.custoReposicao, 24);
     assert.equal(linha?.medida.custoPadrao, 20);
     assert.equal(linha?.medida.rotulo.singular, "cx");
-    assert.equal(indicadoresProdutosSubLoja([{ ...produto, estoqueCheio: 30 }], [])[0]?.repor, 0);
   });
   it("mantém faturamento descontado, CMV histórico, lucro e margem das vendas do período", () => {
     const pedido = {
@@ -45,17 +50,25 @@ describe("Produtos vinculados à Sub-Loja", () => {
     assert.equal(linha?.cmv, 4);
     assert.equal(linha?.lucroBruto, 5);
     assert.equal(linha?.margem, 5 / 9 * 100);
+    assert.equal(linha?.repor, 2);
+    assert.equal(linha?.custoReposicao, 4);
   });
-  it("zera o custo de reposição quando o mínimo cadastrado é zero", () => {
-    const [linha] = indicadoresProdutosSubLoja([{ ...produto, estoqueMinimo: 0, estoqueCheio: 108 }], []);
+  it("ignora o estoque mínimo cadastrado quando não houve vendas no período", () => {
+    const [linha] = indicadoresProdutosSubLoja([{ ...produto, estoqueMinimo: 24, estoqueCheio: 10 }], []);
     assert.equal(linha?.repor, 0);
     assert.equal(linha?.custoReposicao, 0);
   });
   it("calcula reposição avulsa e caixas inteiras pelo custo de compra", () => {
-    const [avulso] = indicadoresProdutosSubLoja([{ ...produto, unidade: "UN", unidadesPorFardo: 1, precoCustoFardo: 0, precoCusto: 2.39, estoqueMinimo: 15, estoqueCheio: 10 }], []);
+    const avulso = indicadoresProdutosSubLoja(
+      [{ ...produto, unidade: "UN", unidadesPorFardo: 1, precoCustoFardo: 0, precoCusto: 2.39 }],
+      [{ produtoId: "sub", nome: produto.nome, quantidade: 5, faturamento: 25, cmv: 11.95, lucro: 13.05 }],
+    )[0];
     assert.equal(avulso?.repor, 5);
     assert.equal(avulso?.custoReposicao, 11.95);
-    const [caixa] = indicadoresProdutosSubLoja([{ ...produto, precoCustoFardo: 34, estoqueMinimo: 132, estoqueCheio: 108 }], []);
+    const caixa = indicadoresProdutosSubLoja(
+      [{ ...produto, precoCustoFardo: 34 }],
+      [{ produtoId: "sub", nome: produto.nome, quantidade: 24, faturamento: 120, cmv: 68, lucro: 52 }],
+    )[0];
     assert.equal(caixa?.repor, 24);
     assert.equal(caixa?.custoReposicao, 68);
   });
