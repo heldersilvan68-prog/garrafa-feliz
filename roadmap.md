@@ -121,3 +121,7 @@
 - [x] Listar todos os produtos vinculados com resultados do período e reposição pelo mínimo cadastrado
 - [x] Confirmar que vendidos, faturamento, CMV, lucro bruto e margem seguem o período selecionado
 - [x] Testar cálculos e conferir a aba no computador e celular
+
+# Conferência do custo de reposição
+- [x] Remover a coluna Custo cadastrado
+- [x] Testar cálculo de reposição e identificar a causa do valor zerado nos produtos vinculados

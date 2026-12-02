@@ -14,7 +14,7 @@ export function SubLojaProdutos({ produtos, ranking }: { produtos: Produto[]; ra
         <TableHead className="text-right">Faturamento</TableHead><TableHead className="text-right">Custo (CMV)</TableHead>
         <TableHead className="text-right">Lucro bruto</TableHead><TableHead className="text-right">Margem</TableHead>
         <TableHead className="text-right">Estoque atual / mínimo</TableHead><TableHead className="text-right">A repor</TableHead>
-        <TableHead className="text-right">Custo cadastrado</TableHead><TableHead className="text-right">Custo da reposição</TableHead>
+        <TableHead className="text-right">Custo da reposição</TableHead>
       </TableRow></TableHeader>
       <TableBody>{linhas.map((linha) => <TableRow key={linha.produto.id}>
         <TableCell className="font-medium">{linha.produto.nome}</TableCell>
@@ -26,7 +26,6 @@ export function SubLojaProdutos({ produtos, ranking }: { produtos: Produto[]; ra
         <TableCell className="text-right tabular-nums">{linha.margem === null ? "—" : `${linha.margem.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`}</TableCell>
         <TableCell className="text-right tabular-nums">{rotuloQuantidadeProduto(linha.produto.estoqueCheio, linha.produto)}<span className="block text-xs text-muted-foreground">Mín.: {rotuloQuantidadeProduto(linha.produto.estoqueMinimo, linha.produto)}</span></TableCell>
         <TableCell className="text-right"><Badge variant={linha.repor > 0 ? "destructive" : "secondary"}>{rotuloQuantidadeProduto(linha.repor, linha.produto)}</Badge></TableCell>
-        <TableCell className="text-right tabular-nums">{brl(linha.medida.custoPadrao)}<span className="block text-xs text-muted-foreground">por {linha.medida.rotulo.singular}</span></TableCell>
         <TableCell className="text-right tabular-nums">{brl(linha.custoReposicao)}</TableCell>
       </TableRow>)}</TableBody>
     </Table>

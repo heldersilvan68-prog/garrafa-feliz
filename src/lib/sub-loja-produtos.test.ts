@@ -46,4 +46,17 @@ describe("Produtos vinculados à Sub-Loja", () => {
     assert.equal(linha?.lucroBruto, 5);
     assert.equal(linha?.margem, 5 / 9 * 100);
   });
+  it("zera o custo de reposição quando o mínimo cadastrado é zero", () => {
+    const [linha] = indicadoresProdutosSubLoja([{ ...produto, estoqueMinimo: 0, estoqueCheio: 108 }], []);
+    assert.equal(linha?.repor, 0);
+    assert.equal(linha?.custoReposicao, 0);
+  });
+  it("calcula reposição avulsa e caixas inteiras pelo custo de compra", () => {
+    const [avulso] = indicadoresProdutosSubLoja([{ ...produto, unidade: "UN", unidadesPorFardo: 1, precoCustoFardo: 0, precoCusto: 2.39, estoqueMinimo: 15, estoqueCheio: 10 }], []);
+    assert.equal(avulso?.repor, 5);
+    assert.equal(avulso?.custoReposicao, 11.95);
+    const [caixa] = indicadoresProdutosSubLoja([{ ...produto, precoCustoFardo: 34, estoqueMinimo: 132, estoqueCheio: 108 }], []);
+    assert.equal(caixa?.repor, 24);
+    assert.equal(caixa?.custoReposicao, 68);
+  });
 });
