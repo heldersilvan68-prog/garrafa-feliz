@@ -116,3 +116,8 @@
 - [x] Focar Cliente no computador sem abrir teclado sozinho no celular
 - [x] Detectar scanner fora dos campos sem interferir no Enter ou digitação manual
 - [x] Testar detecção e inclusão no carrinho sem salvar vendas
+
+# Produtos da Sub-Loja
+- [x] Listar todos os produtos vinculados com resultados do período e reposição pelo mínimo cadastrado
+- [x] Confirmar que vendidos, faturamento, CMV, lucro bruto e margem seguem o período selecionado
+- [x] Testar cálculos e conferir a aba no computador e celular

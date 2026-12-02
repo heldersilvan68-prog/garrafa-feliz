@@ -1,4 +1,4 @@
-import { expandirComposicao, type Produto } from "@/lib/erp";
+import { custoUnidades, expandirComposicao, getDadosMedidaProduto, type Produto } from "@/lib/erp";
 import { dentroFaixa, type Faixa } from "@/lib/periodo";
 import { pedidoRealizado } from "@/lib/desempenho";
 import { totalItemPedido, type ItemPedido, type Pedido } from "@/lib/pedidos";
@@ -292,6 +292,28 @@ export type RankingProdutoSubLoja = {
   cmv: number;
   lucro: number;
 };
+
+/** Catálogo vinculado atual, inclusive sem vendas; reposição usa o estoque mínimo em unidades internas. */
+export function indicadoresProdutosSubLoja(produtos: Produto[], ranking: RankingProdutoSubLoja[]) {
+  const porId = new Map(ranking.map((linha) => [linha.produtoId, linha]));
+  return produtos.filter((produto) => produto.subLoja).map((produto) => {
+    const resultado = porId.get(produto.id);
+    const faturamento = resultado?.faturamento ?? 0;
+    const lucroBruto = resultado?.lucro ?? 0;
+    const repor = Math.max(0, produto.estoqueMinimo - produto.estoqueCheio);
+    return {
+      produto,
+      vendidos: resultado?.quantidade ?? 0,
+      faturamento,
+      cmv: resultado?.cmv ?? 0,
+      lucroBruto,
+      margem: faturamento > 0 ? lucroBruto / faturamento * 100 : null,
+      repor,
+      custoReposicao: custoUnidades(produto, repor),
+      medida: getDadosMedidaProduto(produto),
+    };
+  }).sort((a, b) => a.produto.nome.localeCompare(b.produto.nome, "pt-BR"));
+}
 
 /** Ranking por produto da Sub-Loja; faturamento segue o rateio do total do pedido (descontos incluídos). */
 export function rankingProdutosSubLoja(faixa: Faixa, pedidos: Pedido[], produtos: Produto[]): RankingProdutoSubLoja[] {

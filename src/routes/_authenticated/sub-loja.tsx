@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/table";
 import { ConfirmarExclusao } from "@/components/confirmar-exclusao";
 import { FiltroPeriodo } from "@/components/filtro-periodo";
+import { SubLojaProdutos } from "@/components/sub-loja-produtos";
 import { usePeriodo } from "@/hooks/use-periodo";
 import { useEstoque } from "@/context/estoque";
 import { usePedidos } from "@/context/pedidos";
@@ -273,6 +274,7 @@ function SubLojaPage() {
           <TabsTrigger value="historico" className="gap-2 py-2.5"><History className="size-4" />Fechamentos</TabsTrigger>
           <TabsTrigger value="fluxo" className="gap-2 py-2.5"><Banknote className="size-4" />Caixa</TabsTrigger>
           <TabsTrigger value="ranking" className="gap-2 py-2.5"><ShoppingBag className="size-4" />Mais vendidos</TabsTrigger>
+          <TabsTrigger value="produtos" className="gap-2 py-2.5"><PackageOpen className="size-4" />Produtos</TabsTrigger>
           <TabsTrigger value="despesas" className="gap-2 py-2.5"><Receipt className="size-4" />Despesas</TabsTrigger>
           <TabsTrigger value="dre" className="gap-2 py-2.5"><TrendingUp className="size-4" />DRE e pedidos</TabsTrigger>
         </TabsList>
@@ -332,6 +334,14 @@ function SubLojaPage() {
           </div>
           <Card className="shadow-[var(--shadow-card)]"><CardHeader><CardTitle className="text-base">Saldo por forma de pagamento</CardTitle></CardHeader><CardContent>{fluxo.porForma.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Sem movimentações no período.</p> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Forma</TableHead><TableHead className="text-right">Entradas</TableHead><TableHead className="text-right">Saídas</TableHead><TableHead className="text-right">Saldo</TableHead></TableRow></TableHeader><TableBody>{fluxo.porForma.map((f) => <TableRow key={f.forma}><TableCell className="font-medium">{f.forma}</TableCell><TableCell className="text-right text-success">{brl(f.entradas)}</TableCell><TableCell className="text-right text-destructive">{brl(f.saidas)}</TableCell><TableCell className={`text-right font-medium ${f.saldo < 0 ? "text-destructive" : ""}`}>{brl(f.saldo)}</TableCell></TableRow>)}</TableBody></Table></div>}</CardContent></Card>
           <Card className="shadow-[var(--shadow-card)]"><CardHeader><CardTitle className="text-base">Movimentações</CardTitle><CardDescription>Mais recentes primeiro, com o saldo acumulado após cada lançamento.</CardDescription></CardHeader><CardContent>{fluxo.movimentos.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Sem movimentações no período.</p> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead>Forma</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="text-right">Saldo</TableHead></TableRow></TableHeader><TableBody>{fluxo.movimentos.map((m) => <TableRow key={m.id}><TableCell className="whitespace-nowrap">{dataBR(m.data.slice(0, 10))}</TableCell><TableCell><Badge variant={m.tipo === "entrada" ? "secondary" : "destructive"}>{m.tipo === "entrada" ? "Entrada" : "Saída"}</Badge></TableCell><TableCell className="font-medium">{m.descricao}</TableCell><TableCell>{m.forma}</TableCell><TableCell className={`text-right tabular-nums ${m.tipo === "entrada" ? "text-success" : "text-destructive"}`}>{m.tipo === "entrada" ? "+" : "−"}{brl(m.valor)}</TableCell><TableCell className="text-right tabular-nums">{brl(m.saldo)}</TableCell></TableRow>)}</TableBody></Table></div>}</CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="produtos" className="mt-5 space-y-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div><h2 className="text-lg font-semibold">Produtos vinculados</h2><p className="text-sm text-muted-foreground">{rotuloFaixa(periodo.faixa)}</p></div>
+            <FiltroPeriodo estado={periodo} />
+          </div>
+          {carregandoProdutos || carregandoPedidos ? <p className="py-8 text-center text-sm text-muted-foreground">Carregando produtos…</p> : <SubLojaProdutos produtos={produtos} ranking={ranking} />}
         </TabsContent>
 
         <TabsContent value="ranking" className="mt-5 space-y-5">
