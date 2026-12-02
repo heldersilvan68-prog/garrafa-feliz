@@ -82,14 +82,15 @@ export const MOTIVOS_AVARIA = [
 /** Prefixo das avarias ocorridas na carga (saem do saldo em trânsito na fonte). */
 export const PREFIXO_AVARIA_CARGA = "[Carga]";
 
-/** Saldo por produto enviado à fonte, descontando chegadas, retornos e perdas na carga. */
-export function saldosNaFonte(movimentos: Array<{ produtoId: string | null; tipo: string; qtd: number; motivo: string | null }>) {
+/** Histórico cronológico: compras não consomem envios e retornos antigos não geram dívida para cargas futuras. */
+export function saldosNaFonte(movimentos: Array<{ produtoId: string | null; tipo: string; qtd: number; motivo: string | null; deltaPatrimonio?: number }>) {
   const saldos: Record<string, number> = {};
   for (const m of movimentos) {
     if (!m.produtoId) continue;
+    const compra = m.tipo === "entrada" && ((m.deltaPatrimonio ?? 0) > 0 || /^(Compra|Aporte)/i.test(m.motivo ?? ""));
     const delta = m.tipo === "envasado" ? m.qtd
-      : m.tipo === "entrada" || m.tipo === "retorno_sem_envase" || (m.tipo === "avaria_cheio" && m.motivo?.startsWith(PREFIXO_AVARIA_CARGA)) ? -m.qtd : 0;
-    saldos[m.produtoId] = (saldos[m.produtoId] ?? 0) + delta;
+      : (m.tipo === "entrada" && !compra) || m.tipo === "retorno_sem_envase" || (m.tipo === "avaria_cheio" && m.motivo?.startsWith(PREFIXO_AVARIA_CARGA)) ? -m.qtd : 0;
+    saldos[m.produtoId] = Math.max(0, (saldos[m.produtoId] ?? 0) + delta);
   }
   return saldos;
 }

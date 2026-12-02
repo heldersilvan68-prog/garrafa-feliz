@@ -125,3 +125,8 @@
 # Conferência do custo de reposição
 - [x] Remover a coluna Custo cadastrado
 - [x] Testar cálculo de reposição e identificar a causa do valor zerado nos produtos vinculados
+
+# Quantidade enviada à fonte
+- [x] Reproduzir o campo zerado após o envio real de 50 vazios
+- [x] Impedir compras e chegadas antigas de consumirem os novos envios
+- [x] Testar o cálculo e conferir os 50 vazios na chegada da carga no computador e Safari mobile, sem gravar movimentações

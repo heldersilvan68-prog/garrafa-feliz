@@ -138,12 +138,13 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       for (let inicio = 0; ; inicio += 1000) {
         const { data, error } = await supabase
           .from("returnable_movements")
-          .select("product_id,tipo,qtd,motivo")
+          .select("product_id,tipo,qtd,motivo,delta_patrimonio")
           .in("tipo", ["envasado", "entrada", "retorno_sem_envase", "avaria_cheio"])
-          .order("id")
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
           .range(inicio, inicio + 999);
         if (error) throw error;
-        movimentosFonte.push(...(data ?? []).map((m) => ({ ...m, produtoId: m.product_id })));
+        movimentosFonte.push(...(data ?? []).map((m) => ({ ...m, produtoId: m.product_id, deltaPatrimonio: m.delta_patrimonio })));
         if ((data?.length ?? 0) < 1000) break;
       }
       return saldosNaFonte(movimentosFonte);

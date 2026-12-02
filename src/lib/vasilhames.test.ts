@@ -9,6 +9,32 @@ const produtos = [
 ] as unknown as Produto[];
 
 describe("quantidade da carga enviada à fonte", () => {
+  it("preenche os 50 vazios enviados mesmo com chegadas antigas sem envio registrado", () => {
+    assert.equal(saldosNaFonte([
+      { produtoId: "agua", tipo: "entrada", qtd: 711, motivo: "Chegada de carga" },
+      { produtoId: "agua", tipo: "retorno_sem_envase", qtd: 204, motivo: null },
+      { produtoId: "agua", tipo: "envasado", qtd: 50, motivo: "Envio para envasadora (em trânsito)" },
+    ])["agua"], 50);
+  });
+  it("compras de mercadoria e aportes cheios não descontam os 50 enviados à fonte", () => {
+    assert.equal(saldosNaFonte([
+      { produtoId: "agua", tipo: "envasado", qtd: 50, motivo: null },
+      { produtoId: "agua", tipo: "entrada", qtd: 10, motivo: "Compra de mercadoria · Água Mineral 20L" },
+      { produtoId: "agua", tipo: "entrada", qtd: 20, motivo: "Compra / Aporte de novos vasilhames cheios" },
+      { produtoId: "agua", tipo: "entrada", qtd: 5, motivo: null, deltaPatrimonio: 5 },
+    ])["agua"], 50);
+  });
+  it("desconta a chegada parcial dos 50 enviados e zera quando todos retornam", () => {
+    const movimentos = [
+      { produtoId: "agua", tipo: "envasado", qtd: 50, motivo: null },
+      { produtoId: "agua", tipo: "entrada", qtd: 30, motivo: "Chegada de carga" },
+    ];
+    assert.equal(saldosNaFonte(movimentos)["agua"], 20);
+    assert.equal(saldosNaFonte([...movimentos,
+      { produtoId: "agua", tipo: "retorno_sem_envase", qtd: 18, motivo: null },
+      { produtoId: "agua", tipo: "avaria_cheio", qtd: 2, motivo: "[Carga] Quebra na Fonte" },
+    ])["agua"], 0);
+  });
   it("usa os vazios enviados de cada produto, descontando os que já retornaram", () => {
     assert.deepEqual(saldosNaFonte([
       { produtoId: "agua", tipo: "envasado", qtd: 100, motivo: null },
