@@ -53,7 +53,7 @@ function ValorLinha({
 
 /** Conferência de vasilhames e financeiro de cada entregador no período selecionado. */
 export function AcertoEntregador({ faixa }: { faixa: Faixa }) {
-  const { pedidos } = usePedidos();
+  const { pedidosLoja } = usePedidos();
   const { produtos } = useEstoque();
   const { opcoes: ENTREGADORES } = useEntregadores();
   const [entregador, setEntregador] = useState("");
@@ -62,21 +62,21 @@ export function AcertoEntregador({ faixa }: { faixa: Faixa }) {
 
   const entregas = useMemo(
     () =>
-      pedidos.filter(
+      pedidosLoja.filter(
         (p) =>
           p.entregador === selecionado &&
           p.status === "concluido" &&
           dentroFaixa(p.criadoEm, faixa),
       ),
-    [pedidos, selecionado, faixa],
+    [pedidosLoja, selecionado, faixa],
   );
   const emRota = useMemo(
     () =>
-      pedidos.filter(
+      pedidosLoja.filter(
         (p) =>
           p.entregador === selecionado && p.status === "em-rota" && dentroFaixa(p.criadoEm, faixa),
       ),
-    [pedidos, selecionado, faixa],
+    [pedidosLoja, selecionado, faixa],
   );
 
   const cheiosSaida = unidadesRetornaveis([...entregas, ...emRota]);
@@ -87,7 +87,7 @@ export function AcertoEntregador({ faixa }: { faixa: Faixa }) {
   const totalEntregas = entregas.reduce((s, p) => s + p.total, 0);
   const fiado = entregas.filter((p) => p.pagamento === "Fiado").reduce((s, p) => s + p.total, 0);
   const vaziosEstoque = produtos
-    .filter((p) => p.retornavel)
+    .filter((p) => p.retornavel && !p.subLoja)
     .reduce((s, p) => s + p.estoqueVazio, 0);
 
   return (
@@ -176,6 +176,7 @@ export function AcertoEntregador({ faixa }: { faixa: Faixa }) {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Pedido</TableHead>
+                    <TableHead>Data / horário da venda</TableHead>
                     <TableHead>Cliente</TableHead>
                     <TableHead>Itens</TableHead>
                     <TableHead>Pgto</TableHead>
@@ -187,6 +188,11 @@ export function AcertoEntregador({ faixa }: { faixa: Faixa }) {
                   {[...emRota, ...entregas].map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">#{p.numero}</TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums">
+                        <time dateTime={p.criadoEm}>
+                          {new Date(p.criadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                        </time>
+                      </TableCell>
                       <TableCell className="max-w-[180px] truncate">{p.clienteNome}</TableCell>
                       <TableCell className="max-w-[220px] truncate text-muted-foreground">
                         {resumoItens(p.itens, produtos)}

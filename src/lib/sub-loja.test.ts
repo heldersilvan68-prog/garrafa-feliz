@@ -6,6 +6,7 @@ const expect = (actual: unknown) => ({
 import { analisarSubLoja, fluxoCaixaSubLoja, rankingProdutosSubLoja, calcularCmvItem, pedidosLojaPrincipal, type DespesaSubLoja } from "@/lib/sub-loja";
 import type { Pedido } from "@/lib/pedidos";
 import type { Produto } from "@/lib/erp";
+import { dinheiroRecebido, unidadesRetornaveis } from "@/lib/caixa";
 
 const produto = (id: string, subLoja: boolean, precoCusto = 4): Produto => ({
   id, nome: id, categoria: "Teste", precoCusto, precoVenda: 10,
@@ -95,6 +96,35 @@ describe("Sub-Loja", () => {
     expect(fluxo.saldo).toBe(11);
     expect(fluxo.porForma.find((f) => f.forma === "PIX")?.saldo).toBe(15);
     expect(fluxo.movimentos[0]?.saldo).toBe(11);
+  });
+
+  it("acerto do entregador exclui itens, valores e cheios da Sub-Loja em pedidos mistos", () => {
+    const pedido = venda({ entregador: "Carlos" });
+    pedido.itens = pedido.itens.map((item) => ({ ...item, retornavel: true }));
+    const entregas = pedidosLojaPrincipal([pedido], produtos);
+    expect(entregas.length).toBe(1);
+    expect(entregas[0]?.itens[0]?.produtoId).toBe("principal");
+    expect(entregas[0]?.total).toBe(60);
+    expect(dinheiroRecebido(entregas)).toBe(18);
+    expect(unidadesRetornaveis(entregas)).toBe(1);
+    expect(entregas[0]?.pagamentos[0]?.valor).toBe(42);
+  });
+
+  it("acerto do entregador não conta entregas exclusivas da Sub-Loja", () => {
+    const pedido = venda({ entregador: "Carlos" });
+    pedido.itens = pedido.itens.filter((item) => item.subLoja);
+    const entregas = pedidosLojaPrincipal([pedido], produtos);
+    expect(entregas.length).toBe(0);
+    expect(dinheiroRecebido(entregas)).toBe(0);
+    expect(unidadesRetornaveis(entregas)).toBe(0);
+  });
+
+  it("acerto preserva a venda da loja principal após mudança do vínculo no cadastro", () => {
+    const pedido = venda({ entregador: "Carlos", pagamento: "Fiado", pagamentos: [{ forma: "Fiado", valor: 100 }], valorFiado: 100, pago: false });
+    const entregas = pedidosLojaPrincipal([pedido], [produto("sub", false), produto("principal", true)]);
+    expect(entregas[0]?.itens[0]?.produtoId).toBe("principal");
+    expect(entregas[0]?.total).toBe(60);
+    expect(entregas[0]?.valorFiado).toBe(60);
   });
 
   it("ranking soma quantidade, faturamento e lucro só dos produtos da Sub-Loja", () => {

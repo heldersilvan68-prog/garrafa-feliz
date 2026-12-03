@@ -130,7 +130,11 @@ const PedidoCard = memo(function PedidoCard({ pedido, produtos, onAcao, onAvanca
             <Bike className="size-3.5" /> {pedido.entregador}
           </span>
           <span className="flex items-center gap-1">
-            <Clock className="size-3.5" /> há {tempoDecorrido(pedido.criadoEm)}
+            <Clock className="size-3.5 shrink-0" />
+            <time dateTime={pedido.criadoEm}>
+              {new Date(pedido.criadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+            </time>
+            <span>· há {tempoDecorrido(pedido.criadoEm)}</span>
           </span>
           {pedido.vaziosRecolhidos > 0 && <span>{pedido.vaziosRecolhidos} vazios recolhidos</span>}
           {pedido.trocoPara ? <span>Troco p/ {brl(pedido.trocoPara)}</span> : null}

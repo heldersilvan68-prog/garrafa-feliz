@@ -136,3 +136,8 @@
 - [x] Usar o mesmo PIX esperado da conta na conferência e no registro da diferença
 - [x] Testar saídas e recebimentos PIX e conferir R$ 40 nas duas telas e diferença zero no computador e Safari mobile, sem fechar o caixa real
 - [x] Auditar cálculo compartilhado, gravação, histórico e Tesouraria; preservar caixas já fechados
+
+# Acerto de entregadores sem Sub-Loja
+- [x] Usar somente itens e pagamentos da loja principal na conferência e na lista de entregas
+- [x] Testar pedidos mistos, exclusivos da Sub-Loja e conferir o acerto com dados reais
+- [x] Exibir o horário em que cada venda foi feita nas listas de vendas e de entregas
