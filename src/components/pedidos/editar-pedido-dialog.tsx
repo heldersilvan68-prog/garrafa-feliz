@@ -54,7 +54,7 @@ export function EditarPedidoDialog({
   pedido: Pedido;
   children?: ReactNode;
 } & DialogControlado) {
-  const { produtos } = useEstoque();
+  const { produtos, atualizarVendaEstoque } = useEstoque();
   const { atualizar, pedidos } = usePedidos();
   const { clientes, definirDivida, ajustarCredito, ajustarVasilhames, ajustarVales } = useClientes();
   const { opcoes } = useEntregadores();
@@ -243,6 +243,13 @@ export function EditarPedidoDialog({
       vaziosRecolhidos: Math.max(0, Number(vazios) || 0),
       entregador,
     });
+
+    await atualizarVendaEstoque(
+      itens.filter((i) => i.produtoId),
+      Math.max(0, Number(vazios) || 0),
+      pedido.itens.filter((i) => i.produtoId),
+      { pedidoId: pedido.id, ...(pedido.clienteId ? { clienteId: pedido.clienteId } : {}), numeroPedido: pedido.numero },
+    );
 
     // Sincroniza o "Devido total" do cliente com os fiados que continuam em aberto.
     if (pedido.clienteId) {

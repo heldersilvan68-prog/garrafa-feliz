@@ -141,3 +141,9 @@
 - [x] Usar somente itens e pagamentos da loja principal na conferência e na lista de entregas
 - [x] Testar pedidos mistos, exclusivos da Sub-Loja e conferir o acerto com dados reais
 - [x] Exibir o horário em que cada venda foi feita nas listas de vendas e de entregas
+
+# Conferência de cheios e vazios
+- [x] Cruzar as 158 águas e os 155 vazios de 10/12 com o histórico de baixas
+- [ ] Corrigir edição de vendas e impedir sobrescrita de saldos desatualizados
+- [ ] Testar 226 − 158 = 68 e 56 + 155 = 211 e conferir o fluxo real
+- [ ] Ajustar para 68 cheios e 211 vazios, conforme conferência física confirmada pelo usuário

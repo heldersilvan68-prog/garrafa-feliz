@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { paraMovimentoVasilhame, paraProduto, type ProdutoRow, type VasilhameRow } from "@/lib/mapeadores";
-import { expandirComposicao, type ItemComposicao, type Produto } from "@/lib/erp";
-import { aPrazo, calcularChegadaCarga, prepararAjustePatrimonio, saldosNaFonte, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
+import { type ItemComposicao, type Produto } from "@/lib/erp";
+import { aPrazo, calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldosNaFonte, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
 
 /** Dados completos da chegada de uma carga da fonte. */
 export type ChegadaCarga = {
@@ -81,6 +81,7 @@ type Ctx = {
     vaziosRecolhidos: number,
     vinculo?: { clienteId?: string; pedidoId?: string; numeroPedido?: number },
   ) => Promise<void>;
+  atualizarVendaEstoque: (itens: ItemBaixa[], vazios: number, anteriores: ItemBaixa[], vinculo: { pedidoId: string; clienteId?: string; numeroPedido?: number }) => Promise<void>;
   estornarVenda: (
     itens: ItemBaixa[],
     vaziosRecolhidos: number,
@@ -335,7 +336,15 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
   }, "Não foi possível remover o produto");
 
   const patch = async (id: string, dados: Partial<ProdutoRow>) => {
-    const { error } = await supabase.from("products").update(dados).eq("id", id);
+    const p = produtos.find((produto) => produto.id === id);
+    if (!p) throw new Error("Produto não encontrado");
+    const { error } = await supabase.rpc("aplicar_movimentos_estoque", {
+      _movimentos: [{ produtoId: id,
+        cheio: dados.estoque_cheio === undefined ? 0 : dados.estoque_cheio - p.estoqueCheio,
+        vazio: dados.estoque_vazio === undefined ? 0 : dados.estoque_vazio - p.estoqueVazio,
+        patrimonio: dados.patrimonio_cascos === undefined ? 0 : dados.patrimonio_cascos - (p.patrimonioCascos || 0),
+      }],
+    });
     if (error) throw error;
   };
 
@@ -521,103 +530,37 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
     "Não foi possível registrar a devolução",
   );
 
-  // Vendas (Se for água completa ou casco vendido, REDUZ o patrimônio)
+  // Desired returnable effects are reconciled against the applied history under row locks.
   const aplicarVenda = async (
     itensOriginais: ItemBaixa[],
     vaziosRecolhidos: number,
     sinal: 1 | -1,
     vinculo?: { clienteId?: string; pedidoId?: string; numeroPedido?: number },
+    anteriores?: ItemBaixa[],
   ) => {
-    // Modalidades com composição viram baixas individuais por produto.
-    const itens: ItemBaixa[] = expandirComposicao(itensOriginais, produtos);
-    const modoDe = (i: ItemBaixa): ModoVenda => {
-      const p = produtos.find((x) => x.id === i.produtoId);
-      return p?.retornavel ? (i.modo ?? "refil") : "refil";
-    };
-    const refis = itens.filter(
-      (i) => modoDe(i) === "refil" && produtos.find((p) => p.id === i.produtoId)?.retornavel,
-    );
-    const totalRefil = refis.reduce((s, i) => s + i.qtd, 0);
-    // Vazios recolhidos são distribuídos entre as linhas de refil, sem sobra.
-    let vaziosRestantes = vaziosRecolhidos;
-    let refisRestantes = totalRefil;
-
-    // Um mesmo produto pode aparecer em várias linhas (modos diferentes):
-    // acumulamos os deltas e gravamos uma única vez por produto.
-    const acumulado = new Map<
-      string,
-      { cheio: number; vazio: number; patrimonio: number }
-    >();
-
-    for (const item of itens) {
-      const p = produtos.find((x) => x.id === item.produtoId);
-      if (!p) continue;
-      const modo = modoDe(item);
-      let deltaCheio = 0;
-      let deltaVazio = 0;
-      let deltaPatrimonio = 0;
-
-      if (modo === "casco") {
-        deltaVazio = -item.qtd * sinal;
-        deltaPatrimonio = -item.qtd * sinal; // Venda de casco REDUZ patrimônio
-      } else if (modo === "completa") {
-        // Casco + água: sai cheio do estoque e o vasilhame deixa o patrimônio.
-        deltaCheio = -item.qtd * sinal;
-        deltaPatrimonio = -item.qtd * sinal;
-      } else {
-        // Troca de refil: sai cheio, volta casco vazio, patrimônio intacto.
-        deltaCheio = -item.qtd * sinal;
-        if (p.retornavel && refisRestantes > 0 && vaziosRestantes > 0) {
-          const cota = Math.min(
-            vaziosRestantes,
-            Math.round((item.qtd / refisRestantes) * vaziosRestantes),
-          );
-          vaziosRestantes -= cota;
-          refisRestantes -= item.qtd;
-          deltaVazio = cota * sinal;
-        }
-        deltaPatrimonio = 0;
+    const desejados = movimentosEstoqueVenda(itensOriginais, vaziosRecolhidos, produtos);
+    const antigos = new Map((anteriores ? movimentosEstoqueVenda(anteriores, 0, produtos) : [])
+      .map((d) => [d.produtoId, d]));
+    const retornavel = new Map(produtos.map((p) => [p.id, p.retornavel]));
+    const movimentos = desejados.map((d) => {
+      if (retornavel.get(d.produtoId) && vinculo?.pedidoId) {
+        return sinal === 1 ? d : { produtoId: d.produtoId, cheio: 0, vazio: 0, patrimonio: 0 };
       }
-
-      const acc = acumulado.get(p.id) ?? { cheio: 0, vazio: 0, patrimonio: 0 };
-      acumulado.set(p.id, {
-        cheio: acc.cheio + deltaCheio,
-        vazio: acc.vazio + deltaVazio,
-        patrimonio: acc.patrimonio + deltaPatrimonio,
-      });
-
-      if (p.retornavel) {
-        await logar({
-          produtoId: p.id,
-          clienteId: vinculo?.clienteId,
-          pedidoId: vinculo?.pedidoId,
-          tipo: sinal === 1 ? (modo === "refil" ? "recolhido" : modo === "casco" ? "venda_casco" : "venda_completa") : "estorno",
-          qtd: item.qtd,
-          motivo:
-            sinal === 1
-              ? `Venda #${vinculo?.numeroPedido ?? "—"} (${modo}) · ${p.nome}`
-              : `Estorno da venda #${vinculo?.numeroPedido ?? "—"} (${modo}) · ${p.nome}`,
-          deltaCheio,
-          deltaVazio,
-          deltaPatrimonio,
-        });
-      }
+      const antigo = antigos.get(d.produtoId);
+      antigos.delete(d.produtoId);
+      return { produtoId: d.produtoId, cheio: d.cheio * sinal - (antigo?.cheio ?? 0),
+        vazio: d.vazio * sinal - (antigo?.vazio ?? 0), patrimonio: d.patrimonio * sinal - (antigo?.patrimonio ?? 0) };
+    });
+    for (const d of antigos.values()) {
+      if (!retornavel.get(d.produtoId)) movimentos.push({ produtoId: d.produtoId, cheio: -d.cheio, vazio: -d.vazio, patrimonio: -d.patrimonio });
     }
-
-    for (const [produtoId, d] of acumulado) {
-      const p = produtos.find((x) => x.id === produtoId);
-      if (!p) continue;
-      await patch(produtoId, {
-        estoque_cheio: Math.max(0, p.estoqueCheio + d.cheio),
-        estoque_vazio: Math.max(0, p.estoqueVazio + d.vazio),
-        // Só venda definitiva de casco/completa mexe no patrimônio (refil mantém intacto).
-        ...(d.patrimonio !== 0
-          ? { patrimonio_cascos: Math.max(0, (p.patrimonioCascos || 0) + d.patrimonio) }
-          : {}),
-      });
-    }
+    const { error } = await supabase.rpc("aplicar_movimentos_estoque", {
+      _movimentos: movimentos,
+      ...(vinculo?.pedidoId ? { _pedido_id: vinculo.pedidoId, _sincronizar: true } : {}),
+    });
+    if (error) throw error;
+    invalidar();
   };
-
 
   const baixaMut = useMutacao<{
     itens: ItemBaixa[];
@@ -806,6 +749,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       registrarAvaria: (dados) => avariaMut.mutateAsync(dados).then(() => undefined),
       devolucaoCliente: (produtoId, qtd, clienteId) =>
         devolucaoMut.mutateAsync({ produtoId, qtd, clienteId }).then(() => undefined),
+      atualizarVendaEstoque: (itens, vazios, anteriores, vinculo) => aplicarVenda(itens, vazios, 1, vinculo, anteriores),
       estornarVenda: (itens, vaziosRecolhidos, vinculo) =>
         estornoMut.mutateAsync({ itens, vaziosRecolhidos, vinculo }).then(() => undefined),
        baixaVenda: (itens, vaziosRecolhidos, vinculo) =>

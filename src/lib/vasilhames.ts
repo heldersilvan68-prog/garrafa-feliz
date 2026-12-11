@@ -1,4 +1,45 @@
-import type { Produto } from "@/lib/erp";
+import { expandirComposicao, type ItemComposicao, type Produto } from "@/lib/erp";
+
+export type MovimentoEstoqueVenda = { produtoId: string; cheio: number; vazio: number; patrimonio: number };
+
+/** Desired stock effects of a sale, independent of cached stock balances. */
+export function movimentosEstoqueVenda(
+  originais: Array<{ produtoId: string; qtd: number; modo?: ModoVenda; composicao?: ItemComposicao[] }>,
+  vazios: number,
+  produtos: Produto[],
+): MovimentoEstoqueVenda[] {
+  const itens = expandirComposicao(originais, produtos);
+  const porId = new Map(produtos.map((p) => [p.id, p]));
+  const acumulado = new Map<string, MovimentoEstoqueVenda>();
+  let restantes = Math.max(0, vazios);
+  let refis = itens.reduce((s, i) => s + (porId.get(i.produtoId)?.retornavel && (i.modo ?? "refil") === "refil" ? i.qtd : 0), 0);
+  for (const i of itens) {
+    const p = porId.get(i.produtoId);
+    if (!p) throw new Error("Produto da venda não encontrado.");
+    const modo = p.retornavel ? (i.modo ?? "refil") : "refil";
+    const d = acumulado.get(p.id) ?? { produtoId: p.id, cheio: 0, vazio: 0, patrimonio: 0 };
+    if (modo === "casco") { d.vazio -= i.qtd; d.patrimonio -= i.qtd; }
+    else {
+      d.cheio -= i.qtd;
+      if (modo === "completa") d.patrimonio -= i.qtd;
+      else if (p.retornavel && refis > 0) {
+        const cota = Math.min(restantes, Math.round(i.qtd / refis * restantes));
+        d.vazio += cota;
+        restantes -= cota;
+        refis -= i.qtd;
+      }
+    }
+    acumulado.set(p.id, d);
+  }
+  // Actual returns are physical stock, even when the sale contains only complete units.
+  if (restantes > 0) {
+    const destino = itens.find((i) => porId.get(i.produtoId)?.retornavel);
+    const d = destino ? acumulado.get(destino.produtoId) : undefined;
+    if (!d) throw new Error("Selecione um produto retornável para registrar os vazios recolhidos.");
+    d.vazio += restantes;
+  }
+  return [...acumulado.values()];
+}
 
 export type TipoMovVasilhame =
   | "recolhido"

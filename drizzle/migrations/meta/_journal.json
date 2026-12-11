@@ -99,6 +99,13 @@
       "when": 1796093593860,
       "tag": "0013_create_fiscal_notas",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796951201034,
+      "tag": "0014_estoque_movimentos_atomicos",
+      "breakpoints": true
     }
   ]
 }

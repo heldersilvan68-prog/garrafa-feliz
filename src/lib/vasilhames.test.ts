@@ -1,12 +1,37 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { expandirComposicao, type Produto } from "@/lib/erp";
-import { calcularChegadaCarga, prepararAjustePatrimonio, saldoVasilhamesPedido, saldosNaFonte } from "@/lib/vasilhames";
+import { calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldoVasilhamesPedido, saldosNaFonte } from "@/lib/vasilhames";
 
 const produtos = [
   { id: "agua", retornavel: true },
   { id: "vasilhame", retornavel: true },
 ] as unknown as Produto[];
+
+describe("conferência física das vendas", () => {
+  const agua = { id: "agua", retornavel: true, estoqueCheio: 226, estoqueVazio: 56 } as Produto;
+  it("baixa as 158 águas, incluindo 3 completas, deixando 68 cheios", () => {
+    const movimentos = movimentosEstoqueVenda([
+      { produtoId: "agua", qtd: 155 },
+      { produtoId: "agua", qtd: 3, modo: "completa" },
+    ], 155, [agua]);
+    assert.equal(226 + (movimentos[0]?.cheio ?? 0), 68);
+  });
+  it("soma os 155 vazios recolhidos aos 56 iniciais, deixando 211", () => {
+    const movimentos = movimentosEstoqueVenda([{ produtoId: "agua", qtd: 158 }], 155, [agua]);
+    assert.equal(56 + (movimentos[0]?.vazio ?? 0), 211);
+  });
+  it("a edição da venda 7337 de 1 para 2 exige mais uma baixa e mais um vazio", () => {
+    const anterior = movimentosEstoqueVenda([{ produtoId: "agua", qtd: 1 }], 1, [agua])[0];
+    const novo = movimentosEstoqueVenda([{ produtoId: "agua", qtd: 2 }], 2, [agua])[0];
+    assert.equal((novo?.cheio ?? 0) - (anterior?.cheio ?? 0), -1);
+    assert.equal((novo?.vazio ?? 0) - (anterior?.vazio ?? 0), 1);
+  });
+  it("devolução na venda completa também entra no estoque vazio sem gerar empréstimo", () => {
+    assert.deepEqual(movimentosEstoqueVenda([{ produtoId: "agua", qtd: 3, modo: "completa" }], 2, [agua]),
+      [{ produtoId: "agua", cheio: -3, vazio: 2, patrimonio: -3 }]);
+  });
+});
 
 describe("quantidade da carga enviada à fonte", () => {
   it("preenche os 50 vazios enviados mesmo com chegadas antigas sem envio registrado", () => {
