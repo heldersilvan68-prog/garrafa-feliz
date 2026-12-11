@@ -1,0 +1,1 @@
+- Sale editing uses independent historical line keys in `pedido-edicao.ts`, never product IDs alone; this preserves mixed modalities, negotiated prices, compositions and historical Sub-Loja links.

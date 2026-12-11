@@ -147,3 +147,8 @@
 - [x] Corrigir edição de vendas e impedir sobrescrita de saldos desatualizados
 - [x] Testar 226 − 158 = 68 e 56 + 155 = 211 e conferir venda, edição e cancelamento na conta de teste
 - [x] Ajustar para 68 cheios e 211 vazios, conforme conferência física confirmada pelo usuário; confirmar os valores gravados e preservar patrimônio 610
+
+# Edição de água e venda completa
+- [x] Reproduzir perda de linha na venda de teste #1204 sem alterá-la
+- [x] Separar linhas históricas e permitir editar preço e quantidade independentemente
+- [x] Testar remoções, preços, composição e gravação em venda temporária; conferir reabertura e estoque, remover registros temporários e preservar venda #1204

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDialogControlado, type DialogControlado } from "@/hooks/use-dialog-controlado";
 import { ProdutoFoto } from "@/components/produto-foto";
 import { Minus, Plus, Trash2 } from "lucide-react";
@@ -43,6 +43,7 @@ import { saldoVasilhamesPedido } from "@/lib/vasilhames";
 import { expandirComposicao } from "@/lib/erp";
 import { ajustarPagamentosVale, quantidadeValesResgatados } from "@/lib/vales";
 import { calcularCmvItem } from "@/lib/sub-loja";
+import { itemEditadoPedido, linhasEdicaoPedido } from "@/lib/pedido-edicao";
 
 type Parcela = { forma: FormaPagamento; valor: string };
 
@@ -79,10 +80,12 @@ export function EditarPedidoDialog({
 
   const opcoesEntregador = [...new Set([...opcoes, pedido.entregador].filter(Boolean))];
 
+  const linhas = useMemo(() => linhasEdicaoPedido(pedido.itens, produtos), [pedido.itens, produtos]);
+
   useEffect(() => {
     if (!aberto) return;
-    setCarrinho(Object.fromEntries(pedido.itens.map((i) => [i.produtoId, i.qtd])));
-    setPrecos(Object.fromEntries(pedido.itens.map((i) => [i.produtoId, String(i.precoUnit)])));
+    setCarrinho(Object.fromEntries(linhas.map((l) => [l.chave, l.item.qtd])));
+    setPrecos(Object.fromEntries(linhas.map((l) => [l.chave, String(l.item.precoUnit)])));
     setEndereco(pedido.enderecoEntrega);
     setParcelas(
       parcelasDe(pedido).map((x) => ({ forma: x.forma, valor: String(x.valor || "") })),
@@ -98,35 +101,9 @@ export function EditarPedidoDialog({
     vaziosManual.current = false;
   }, [aberto, pedido]);
 
-  const itens: ItemPedido[] = produtos
-    .filter((p) => (carrinho[p.id] ?? 0) > 0)
-    .map((p) => {
-      const original = pedido.itens.find((i) => i.produtoId === p.id);
-      const qtd = carrinho[p.id] ?? 0;
-      const precoUnit = Math.max(0, Number(precos[p.id] ?? p.precoVenda) || 0);
-      const embalagemInalterada =
-        original?.embalagem === "fardo" &&
-        original.qtd === qtd &&
-        Math.abs(original.precoUnit - precoUnit) < 0.000001;
-      // Linhas de modalidade mantêm nome, preço e composição originais.
-      const deModalidade = (original?.composicao?.length ?? 0) > 0;
-      return {
-        produtoId: p.id,
-        nome: deModalidade ? original!.nome : p.nome,
-        qtd,
-        precoUnit: deModalidade ? original!.precoUnit : precoUnit,
-        embalagem: embalagemInalterada ? original.embalagem : "un",
-        quantidadeEmbalagens: embalagemInalterada
-          ? original.quantidadeEmbalagens
-          : undefined,
-        precoEmbalagem: embalagemInalterada ? original.precoEmbalagem : undefined,
-        rotuloEmbalagem: embalagemInalterada ? original.rotuloEmbalagem : undefined,
-        retornavel: deModalidade ? original!.retornavel : p.retornavel,
-        modo: original?.modo ?? "refil",
-        composicao: original?.composicao,
-        subLoja: original?.subLoja ?? p.subLoja ?? false,
-      } satisfies ItemPedido;
-    })
+  const itens: ItemPedido[] = linhas
+    .filter((l) => (carrinho[l.chave] ?? 0) > 0)
+    .map((l) => itemEditadoPedido(l, carrinho[l.chave] ?? 0, precos[l.chave] ?? String(l.item.precoUnit)))
     .map((item) => ({ ...item, cmv: calcularCmvItem(item, produtos) }));
 
 
@@ -313,19 +290,22 @@ export function EditarPedidoDialog({
             <div className="flex flex-col gap-2">
               <Label>Itens</Label>
               <div className="grid gap-2 sm:grid-cols-2">
-                {produtos.map((p) => {
-                  const q = carrinho[p.id] ?? 0;
+                {linhas.map((linha) => {
+                  const p = linha.produto;
+                  const id = linha.chave;
+                  const nome = linha.item.nome;
+                  const q = carrinho[id] ?? 0;
                   return (
                     <div
-                      key={p.id}
+                      key={id}
                       className="flex flex-col gap-2 rounded-lg border border-border p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <ProdutoFoto url={p.imagemUrl} nome={p.nome} />
+                          <ProdutoFoto url={p?.imagemUrl} nome={nome} />
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">{p.nome}</p>
-                            <p className="text-xs text-muted-foreground">{brl(p.precoVenda)}</p>
+                            <p className="break-words text-sm font-medium">{nome}</p>
+                            <p className="text-xs text-muted-foreground">{brl(Number(precos[id] ?? linha.item.precoUnit) || 0)}</p>
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
@@ -334,8 +314,8 @@ export function EditarPedidoDialog({
                             size="icon"
                             variant="outline"
                             className="size-8"
-                            onClick={() => mudar(p.id, -1)}
-                            aria-label={`Remover ${p.nome}`}
+                            onClick={() => mudar(id, -1)}
+                            aria-label={`Remover ${nome}`}
                           >
                             <Minus className="size-4" />
                           </Button>
@@ -347,8 +327,8 @@ export function EditarPedidoDialog({
                             size="icon"
                             variant="outline"
                             className="size-8"
-                            onClick={() => mudar(p.id, 1)}
-                            aria-label={`Adicionar ${p.nome}`}
+                            onClick={() => mudar(id, 1)}
+                            aria-label={`Adicionar ${nome}`}
                           >
                             <Plus className="size-4" />
                           </Button>
@@ -357,22 +337,23 @@ export function EditarPedidoDialog({
                       {q > 0 && (
                         <div className="flex items-center gap-2">
                           <Label
-                            htmlFor={`edit-preco-${pedido.id}-${p.id}`}
+                            htmlFor={`edit-preco-${pedido.id}-${id}`}
                             className="shrink-0 text-xs text-muted-foreground"
                           >
                             Preço unit.
                           </Label>
                           <Input
-                            id={`edit-preco-${pedido.id}-${p.id}`}
+                            id={`edit-preco-${pedido.id}-${id}`}
                             type="number"
+                            aria-label={`Preço de ${nome} (${id})`}
                             min="0"
                             step="0.01"
                             className="h-8 w-24"
-                            value={precos[p.id] ?? String(p.precoVenda)}
-                            onChange={(e) => setPrecos((s) => ({ ...s, [p.id]: e.target.value }))}
+                            value={precos[id] ?? String(linha.item.precoUnit)}
+                            onChange={(e) => setPrecos((s) => ({ ...s, [id]: e.target.value }))}
                           />
                           <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                            = {brl(q * (Number(precos[p.id] ?? p.precoVenda) || 0))}
+                            = {brl(q * (Number(precos[id] ?? linha.item.precoUnit) || 0))}
                           </span>
                         </div>
                       )}
