@@ -144,6 +144,6 @@
 
 # Conferência de cheios e vazios
 - [x] Cruzar as 158 águas e os 155 vazios de 10/12 com o histórico de baixas
-- [ ] Corrigir edição de vendas e impedir sobrescrita de saldos desatualizados
-- [ ] Testar 226 − 158 = 68 e 56 + 155 = 211 e conferir o fluxo real
-- [ ] Ajustar para 68 cheios e 211 vazios, conforme conferência física confirmada pelo usuário
+- [x] Corrigir edição de vendas e impedir sobrescrita de saldos desatualizados
+- [x] Testar 226 − 158 = 68 e 56 + 155 = 211 e conferir venda, edição e cancelamento na conta de teste
+- [x] Ajustar para 68 cheios e 211 vazios, conforme conferência física confirmada pelo usuário; confirmar os valores gravados e preservar patrimônio 610

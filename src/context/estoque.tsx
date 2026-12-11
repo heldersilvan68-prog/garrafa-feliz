@@ -312,7 +312,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       ocultar_pdv: !!p.ocultarPdv,
       sub_loja: !!p.subLoja,
       modalidades: p.modalidades ?? [],
-      fiscal: (p.fiscal ?? {}) as Json,
+      fiscal: (p.fiscal ?? {}) as NonNullable<Json>,
       codigos_barras: [...new Set((p.codigosBarras ?? []).map((c) => c.trim()).filter(Boolean))],
     };
 
