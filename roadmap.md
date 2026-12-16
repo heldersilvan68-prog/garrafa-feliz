@@ -152,3 +152,9 @@
 - [x] Reproduzir perda de linha na venda de teste #1204 sem alterá-la
 - [x] Separar linhas históricas e permitir editar preço e quantidade independentemente
 - [x] Testar remoções, preços, composição e gravação em venda temporária; conferir reabertura e estoque, remover registros temporários e preservar venda #1204
+
+# Chegada da carga em abas
+- [x] Várias avarias por carga, cada uma gravada com seu motivo; novos motivos e funcionário responsável
+- [x] Bonificação automática de 6 envases por quebra na fonte, editável e registrada no histórico
+- [x] Janela em 4 abas com contadores e resumo fixo
+- [ ] Confirmar com o usuário o impacto de "Quebra no Descarrego" e "Quebra por Funcionário"

@@ -24,7 +24,9 @@ import { Campo } from "@/components/ui/campo";
 import { InputMoeda } from "@/components/ui/input-moeda";
 import { brl, getDadosMedidaProduto } from "@/lib/erp";
 import { hojeISO } from "@/lib/caixa";
-import { aPrazo, calcularChegadaCarga, FORMAS_COMPRA, MOTIVOS_AVARIA, type MotivoAvaria } from "@/lib/vasilhames";
+import { aPrazo, bonificacaoFonte, BONIFICACAO_POR_QUEBRA_NA_FONTE, calcularChegadaCarga, FORMAS_COMPRA, MOTIVO_COM_FUNCIONARIO, MOTIVOS_AVARIA, type MotivoAvaria } from "@/lib/vasilhames";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { CATEGORIA_COMPRA_MERCADORIA, CATEGORIA_ENVASE } from "@/lib/despesas";
 
 function MovimentoDialog({
@@ -537,20 +539,59 @@ const partesOk = (partes: Parte[], total: number) =>
   partes.length === 1 ||
   Math.abs(partes.reduce((s, p) => s + p.valor, 0) - total) < 0.005;
 
+type LinhaAvaria = {
+  chave: number;
+  qtd: string;
+  motivo: MotivoAvaria;
+  unit: number;
+  totalManual: number | null;
+  funcionario: string;
+  bonusManual: string | null;
+};
+
+let proximaChaveAvaria = 1;
+const novaLinhaAvaria = (unit: number): LinhaAvaria => ({
+  chave: proximaChaveAvaria++,
+  qtd: "0",
+  motivo: MOTIVOS_AVARIA[0],
+  unit,
+  totalManual: null,
+  funcionario: "",
+  bonusManual: null,
+});
+
+function SeloAba({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <span className="ml-1.5 rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">
+      {n}
+    </span>
+  );
+}
+
+function LinhaResumo({ rotulo, valor, className }: { rotulo: string; valor: string; className?: string }) {
+  return (
+    <div className={cn("flex justify-between gap-3", className)}>
+      <span className="min-w-0">{rotulo}</span>
+      <span className="shrink-0 tabular-nums">{valor}</span>
+    </div>
+  );
+}
+
 export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNode; produtoId?: string }) {
   const { produtos, registrarChegadaCarga, emTransitoPorProduto } = useEstoque();
   const vasilhames = produtos.filter((p) => p.retornavel);
   const [aberto, setAberto] = useState(false);
+  const [aba, setAba] = useState("carga");
   const [salvando, setSalvando] = useState(false);
-  const [id, setId] = useState(produtoId ?? vasilhames[0]?.id ?? "");
+  const [idEscolhido, setId] = useState(produtoId ?? "");
+  // Os produtos podem carregar depois da janela: sem escolha, usa o primeiro retornável.
+  const id = idEscolhido || vasilhames[0]?.id || "";
   const [qtd, setQtd] = useState<string | null>(null);
   const [custoEnvase, setCustoEnvase] = useState(0);
   const [pgEnvase, setPgEnvase] = useState<Parte[]>([{ forma: "PIX", valor: 0 }]);
   const [vencimento, setVencimento] = useState(hojeISO());
-  const [quebrados, setQuebrados] = useState("0");
-  const [motivo, setMotivo] = useState<MotivoAvaria>(MOTIVOS_AVARIA[0]);
-  const [perdaUnit, setPerdaUnit] = useState(0);
-  const [perdaTotalManual, setPerdaTotalManual] = useState<number | null>(null);
+  const [linhas, setLinhas] = useState<LinhaAvaria[]>(() => [novaLinhaAvaria(0)]);
   const [pgPerda, setPgPerda] = useState<Parte[]>([{ forma: "PIX", valor: 0 }]);
   const [retornados, setRetornados] = useState("0");
   const [novos, setNovos] = useState("0");
@@ -560,44 +601,69 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   const [novosComo, setNovosComo] = useState<"cheio" | "vazio">("vazio");
 
   const produto = vasilhames.find((p) => p.id === id);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const perdaPadrao = r2((produto?.custoCasco || 0) + (produto?.custoEnvase || 0));
   const quantidadeCarga = qtd ?? String(Math.max(0, emTransitoPorProduto[id] ?? 0));
   const enviados = Math.max(0, Math.floor(Number(quantidadeCarga) || 0));
   const avulsa = enviados === 0;
-  const nQuebra = Math.max(0, Math.floor(Number(quebrados) || 0));
+  const avarias = linhas.map((l) => {
+    const n = Math.max(0, Math.floor(Number(l.qtd) || 0));
+    const bonusPadrao = bonificacaoFonte(l.motivo, n);
+    return {
+      ...l,
+      n,
+      total: l.totalManual ?? r2(n * l.unit),
+      bonus: l.motivo === "Quebra na Fonte" ? Math.max(0, Math.floor(Number(l.bonusManual ?? bonusPadrao) || 0)) : 0,
+      bonusTexto: l.bonusManual ?? String(bonusPadrao),
+    };
+  });
+  const lancadas = avarias.filter((a) => a.n > 0);
+  const nQuebra = lancadas.reduce((t, a) => t + a.n, 0);
+  const perdaTotal = r2(lancadas.reduce((t, a) => t + a.total, 0));
+  const bonusTotal = lancadas.reduce((t, a) => t + a.bonus, 0);
   const nRetorno = avulsa ? 0 : Math.max(0, Math.floor(Number(retornados) || 0));
   const nNovos = Math.max(0, Math.floor(Number(novos) || 0));
-  const { recebidos, quebraCarga, quebraCheio } = calcularChegadaCarga(enviados, nQuebra, nRetorno, motivo);
+  const { recebidos, quebraCarga, quebraCheio } = calcularChegadaCarga(
+    enviados,
+    lancadas.map((a) => ({ qtd: a.n, motivo: a.motivo })),
+    nRetorno,
+  );
   const forma = pgEnvase[0]?.forma ?? "PIX";
   const prazo = pgEnvase.length === 1 && aPrazo(forma);
-  const r2 = (n: number) => Math.round(n * 100) / 100;
   const totalEnvase = r2(enviados * custoEnvase);
   const abatAvaria = r2(quebraCarga * custoEnvase);
   const abatRetorno = r2(nRetorno * custoEnvase);
   const valorFinal = r2(Math.max(0, totalEnvase - abatAvaria - abatRetorno));
-  const perdaTotal = perdaTotalManual ?? r2(nQuebra * perdaUnit);
   const totalNovos = novoTotalManual ?? r2(nNovos * novoUnit);
+  const novosCheios = novosComo === "cheio" ? nNovos : 0;
+  const deltaCheio = recebidos + novosCheios - quebraCheio;
+  const deltaVazio = nRetorno + (nNovos - novosCheios);
+  const deltaPatrimonio = nNovos - nQuebra;
+  const sinal = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+
+  const setLinha = (chave: number, d: Partial<LinhaAvaria>) =>
+    setLinhas((atual) => atual.map((l) => (l.chave === chave ? { ...l, ...d } : l)));
 
   // Sugere o saldo enviado à fonte; atualizações do saldo não apagam a edição manual.
   useEffect(() => {
     if (!aberto || !produto) return;
     setCustoEnvase(produto.custoEnvase || 0);
-    setPerdaUnit(r2((produto.custoCasco || 0) + (produto.custoEnvase || 0)));
+    setLinhas((atual) => atual.map((l) => ({ ...l, unit: perdaPadrao, totalManual: null })));
     setNovoUnit(produto.custoCasco || 0);
-    setPerdaTotalManual(null);
     setNovoTotalManual(null);
     setQtd(null);
   }, [aberto, produto?.id]);
 
   const resetar = () => {
-    setQuebrados("0");
+    setLinhas([novaLinhaAvaria(perdaPadrao)]);
     setRetornados("0");
     setNovos("0");
-    setPerdaTotalManual(null);
     setNovoTotalManual(null);
     setPgEnvase([{ forma: "PIX", valor: 0 }]);
     setPgPerda([{ forma: "PIX", valor: 0 }]);
     setPgNovos([{ forma: "PIX", valor: 0 }]);
     setNovosComo("vazio");
+    setAba("carga");
   };
 
   const confirmar = async () => {
@@ -629,9 +695,13 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
         custoEnvase,
         forma,
         vencimento: prazo ? vencimento : undefined,
-        quebrados: nQuebra,
-        motivoAvaria: motivo,
-        valorPerda: perdaTotal,
+        avarias: lancadas.map((a) => ({
+          qtd: a.n,
+          motivo: a.motivo,
+          valorPerda: a.total,
+          ...(a.motivo === MOTIVO_COM_FUNCIONARIO && a.funcionario.trim() ? { funcionario: a.funcionario.trim() } : {}),
+          ...(a.bonus > 0 ? { bonificacao: a.bonus } : {}),
+        })),
         formaPerda: pgPerda[0]?.forma ?? "PIX",
         retornados: nRetorno,
         data: hojeISO(),
@@ -654,177 +724,263 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
     }
   };
 
+  const classeAba = "shrink-0";
+  const classePainel = "mt-0 grid gap-4 sm:grid-cols-2";
+
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent data-mobile-fullscreen="" className="max-h-[90vh] max-w-2xl overflow-y-auto max-md:flex max-md:flex-col max-md:gap-0 max-md:overflow-hidden max-md:p-0">
-        <DialogHeader className="max-md:shrink-0 max-md:p-4">
+      <DialogContent data-mobile-fullscreen="" className="flex max-h-[92vh] w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle>Registrar Chegada da Carga</DialogTitle>
           <DialogDescription>
             Entrada dos cheios, compra de vasilhames, avarias, vazios retornados e pagamentos em um só lugar.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-2 sm:grid-cols-2 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:p-4">
-          <Campo label="Produto" className="sm:col-span-2">
-            <Select value={id} onValueChange={setId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione o produto" />
-              </SelectTrigger>
-              <SelectContent>
-                {vasilhames.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Campo>
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <Tabs value={aba} onValueChange={setAba} className="flex min-h-0 min-w-0 flex-1 flex-col gap-0">
+            <TabsList data-abas-rolagem="" className="mx-6 mt-4 flex h-auto shrink-0 flex-nowrap justify-start gap-1 overflow-x-auto scroll-smooth p-1 md:flex-wrap">
+              <TabsTrigger value="carga" className={classeAba}>Carga e Pagamento</TabsTrigger>
+              <TabsTrigger value="novos" className={classeAba}>Vasilhames Novos<SeloAba n={nNovos} /></TabsTrigger>
+              <TabsTrigger value="avarias" className={classeAba}>Avarias<SeloAba n={nQuebra} /></TabsTrigger>
+              <TabsTrigger value="retorno" className={classeAba}>Retorno de Vazios<SeloAba n={nRetorno} /></TabsTrigger>
+            </TabsList>
 
-          <Campo label="Quantidade da carga enviada" htmlFor="qtdChegada" dica="Use 0 para registrar só avaria avulsa ou compra.">
-            <Input id="qtdChegada" type="number" min={0} value={quantidadeCarga} onChange={(e) => setQtd(e.target.value)} />
-          </Campo>
-          {!avulsa && (
-            <>
-              <Campo label="Custo de envase por unidade (R$)">
-                <InputMoeda valor={custoEnvase} onValor={setCustoEnvase} />
-              </Campo>
-              <PagamentoMisto label={`Pagamento do envase (${brl(valorFinal)})`} total={valorFinal} partes={pgEnvase} onChange={setPgEnvase} />
-              {prazo && (
-                <Campo label="Vencimento do boleto" htmlFor="vencEnvase">
-                  <Input id="vencEnvase" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} />
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6">
+              <TabsContent value="carga" className={classePainel}>
+                <Campo label="Produto" className="sm:col-span-2">
+                  <Select value={id} onValueChange={setId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione o produto" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {vasilhames.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Campo>
-              )}
-            </>
-          )}
-          {avulsa && (
-            <p className="self-end text-xs text-muted-foreground">
-              Sem carga: serão lançadas apenas a avaria e/ou a compra de vasilhames.
-            </p>
-          )}
+                <Campo label="Quantidade da carga enviada" htmlFor="qtdChegada" dica="Use 0 para registrar só avaria avulsa ou compra.">
+                  <Input id="qtdChegada" type="number" min={0} value={quantidadeCarga} onChange={(e) => setQtd(e.target.value)} />
+                </Campo>
+                {!avulsa && (
+                  <>
+                    <Campo label="Custo de envase por unidade (R$)">
+                      <InputMoeda valor={custoEnvase} onValor={setCustoEnvase} />
+                    </Campo>
+                    <PagamentoMisto label={`Pagamento do envase (${brl(valorFinal)})`} total={valorFinal} partes={pgEnvase} onChange={setPgEnvase} />
+                    {prazo && (
+                      <Campo label="Vencimento do boleto" htmlFor="vencEnvase">
+                        <Input id="vencEnvase" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} />
+                      </Campo>
+                    )}
+                  </>
+                )}
+                {avulsa && (
+                  <p className="self-end text-xs text-muted-foreground">
+                    Sem carga: serão lançadas apenas a avaria e/ou a compra de vasilhames.
+                  </p>
+                )}
+              </TabsContent>
 
-          <div className="grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-2">
-            <p className="text-sm font-semibold sm:col-span-2">Compra de vasilhames novos (opcional)</p>
-            <Campo label="Quantidade de vasilhames novos" htmlFor="qtdNovos">
-              <Input
-                id="qtdNovos"
-                type="number"
-                min={0}
-                value={novos}
-                onChange={(e) => {
-                  setNovos(e.target.value);
-                  setNovoTotalManual(null);
-                }}
-              />
-            </Campo>
-            <Campo label="Valor unitário (R$)">
-              <InputMoeda
-                valor={novoUnit}
-                onValor={(n) => {
-                  setNovoUnit(n);
-                  setNovoTotalManual(null);
-                }}
-              />
-            </Campo>
-            <Campo label="Valor total (R$)" dica="Calculado automaticamente (editável).">
-              <InputMoeda valor={totalNovos} onValor={setNovoTotalManual} />
-            </Campo>
-            <Campo label="Entram no estoque como" dica="Cheio: prontos para vender. Vazio: aguardando envase.">
-              <Select value={novosComo} onValueChange={(v) => setNovosComo(v as "cheio" | "vazio")}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="vazio">Vazio (aguardando envase)</SelectItem>
-                  <SelectItem value="cheio">Cheio (pronto para venda)</SelectItem>
-                </SelectContent>
-              </Select>
-            </Campo>
-            {nNovos > 0 && (
-              <PagamentoMisto label="Pagamento dos vasilhames novos" total={totalNovos} partes={pgNovos} onChange={setPgNovos} semPrazo />
-            )}
-          </div>
+              <TabsContent value="novos" className={classePainel}>
+                <p className="text-sm font-semibold sm:col-span-2">Compra de vasilhames novos (opcional)</p>
+                <Campo label="Quantidade de vasilhames novos" htmlFor="qtdNovos">
+                  <Input
+                    id="qtdNovos"
+                    type="number"
+                    min={0}
+                    value={novos}
+                    onChange={(e) => {
+                      setNovos(e.target.value);
+                      setNovoTotalManual(null);
+                    }}
+                  />
+                </Campo>
+                <Campo label="Valor unitário (R$)">
+                  <InputMoeda
+                    valor={novoUnit}
+                    onValor={(n) => {
+                      setNovoUnit(n);
+                      setNovoTotalManual(null);
+                    }}
+                  />
+                </Campo>
+                <Campo label="Valor total (R$)" dica="Calculado automaticamente (editável).">
+                  <InputMoeda valor={totalNovos} onValor={setNovoTotalManual} />
+                </Campo>
+                <Campo label="Entram no estoque como" dica="Cheio: prontos para vender. Vazio: aguardando envase.">
+                  <Select value={novosComo} onValueChange={(v) => setNovosComo(v as "cheio" | "vazio")}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="vazio">Vazio (aguardando envase)</SelectItem>
+                      <SelectItem value="cheio">Cheio (pronto para venda)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Campo>
+                {nNovos > 0 && (
+                  <PagamentoMisto label="Pagamento dos vasilhames novos" total={totalNovos} partes={pgNovos} onChange={setPgNovos} semPrazo />
+                )}
+              </TabsContent>
 
-          <div className="grid gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 sm:col-span-2 sm:grid-cols-2">
-            <p className="text-sm font-semibold sm:col-span-2">
-              {avulsa ? "Avaria / Quebra avulsa (sem carga)" : "Avaria / Quebra na carga (opcional)"}
-            </p>
-            <Campo label="Garrafões quebrados" htmlFor="qtdQuebra">
-              <Input
-                id="qtdQuebra"
-                type="number"
-                min={0}
-                value={quebrados}
-                onChange={(e) => {
-                  setQuebrados(e.target.value);
-                  setPerdaTotalManual(null);
-                }}
-              />
-            </Campo>
-            <Campo label="Motivo da avaria">
-              <Select value={motivo} onValueChange={(v) => setMotivo(v as MotivoAvaria)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MOTIVOS_AVARIA.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Campo>
-            <Campo label="Valor da perda por unidade (R$)" dica="Casco + envase (editável).">
-              <InputMoeda
-                valor={perdaUnit}
-                onValor={(n) => {
-                  setPerdaUnit(n);
-                  setPerdaTotalManual(null);
-                }}
-              />
-            </Campo>
-            <Campo label="Valor total da perda (R$)" dica="Calculado automaticamente (editável).">
-              <InputMoeda valor={perdaTotal} onValor={setPerdaTotalManual} />
-            </Campo>
-            {nQuebra > 0 && (
-              <PagamentoMisto label="Pagamento da avaria" total={perdaTotal} partes={pgPerda} onChange={setPgPerda} semPrazo />
-            )}
-          </div>
+              <TabsContent value="avarias" className="mt-0 grid gap-4">
+                <p className="text-sm font-semibold">
+                  {avulsa ? "Avaria / Quebra avulsa (sem carga)" : "Avaria / Quebra na carga (opcional)"}
+                </p>
+                {avarias.map((a, i) => (
+                  <div
+                    key={a.chave}
+                    data-testid="linha-avaria"
+                    className="grid gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 sm:grid-cols-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 sm:col-span-2">
+                      <p className="text-sm font-medium">Avaria {i + 1}</p>
+                      {linhas.length > 1 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Remover avaria ${i + 1}`}
+                          onClick={() => setLinhas((atual) => atual.filter((l) => l.chave !== a.chave))}
+                        >
+                          Remover
+                        </Button>
+                      )}
+                    </div>
+                    <Campo label="Garrafões quebrados" htmlFor={`qtdQuebra-${a.chave}`}>
+                      <Input
+                        id={`qtdQuebra-${a.chave}`}
+                        type="number"
+                        min={0}
+                        value={a.qtd}
+                        onChange={(e) => setLinha(a.chave, { qtd: e.target.value, totalManual: null, bonusManual: null })}
+                      />
+                    </Campo>
+                    <Campo label="Motivo da avaria">
+                      <Select value={a.motivo} onValueChange={(v) => setLinha(a.chave, { motivo: v as MotivoAvaria, bonusManual: null })}>
+                        <SelectTrigger aria-label={`Motivo da avaria ${i + 1}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {MOTIVOS_AVARIA.map((m) => (
+                            <SelectItem key={m} value={m}>
+                              {m}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Campo>
+                    <Campo label="Valor da perda por unidade (R$)" dica="Casco + envase (editável).">
+                      <InputMoeda valor={a.unit} onValor={(n) => setLinha(a.chave, { unit: n, totalManual: null })} />
+                    </Campo>
+                    <Campo label="Valor total da perda (R$)" dica="Calculado automaticamente (editável).">
+                      <InputMoeda valor={a.total} onValor={(n) => setLinha(a.chave, { totalManual: n })} />
+                    </Campo>
+                    {a.motivo === MOTIVO_COM_FUNCIONARIO && (
+                      <Campo label="Funcionário responsável" htmlFor={`funcionario-${a.chave}`} dica="Opcional." className="sm:col-span-2">
+                        <Input
+                          id={`funcionario-${a.chave}`}
+                          maxLength={80}
+                          value={a.funcionario}
+                          onChange={(e) => setLinha(a.chave, { funcionario: e.target.value })}
+                        />
+                      </Campo>
+                    )}
+                    {a.motivo === "Quebra na Fonte" && (
+                      <Campo
+                        label="Bonificação da fonte (águas/envases)"
+                        htmlFor={`bonus-${a.chave}`}
+                        dica={`${BONIFICACAO_POR_QUEBRA_NA_FONTE} por garrafão quebrado na fonte (editável).`}
+                        className="sm:col-span-2"
+                      >
+                        <Input
+                          id={`bonus-${a.chave}`}
+                          type="number"
+                          min={0}
+                          value={a.bonusTexto}
+                          onChange={(e) => setLinha(a.chave, { bonusManual: e.target.value })}
+                        />
+                      </Campo>
+                    )}
+                  </div>
+                ))}
+                <div>
+                  <Button variant="outline" size="sm" onClick={() => setLinhas((atual) => [...atual, novaLinhaAvaria(perdaPadrao)])}>
+                    + Adicionar outra avaria
+                  </Button>
+                </div>
+                {nQuebra > 0 && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <PagamentoMisto label={`Pagamento da avaria (${brl(perdaTotal)})`} total={perdaTotal} partes={pgPerda} onChange={setPgPerda} semPrazo />
+                  </div>
+                )}
+              </TabsContent>
 
-          {!avulsa && (
-            <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:col-span-2 sm:grid-cols-2">
-              <p className="text-sm font-semibold sm:col-span-2">Retorno de vazios (voltaram sem envasar)</p>
-              <Campo label="Garrafões vazios retornados" htmlFor="qtdRetorno">
-                <Input id="qtdRetorno" type="number" min={0} value={retornados} onChange={(e) => setRetornados(e.target.value)} />
-              </Campo>
+              <TabsContent value="retorno" className={classePainel}>
+                <p className="text-sm font-semibold sm:col-span-2">Retorno de vazios (voltaram sem envasar)</p>
+                {avulsa ? (
+                  <p className="text-sm text-muted-foreground sm:col-span-2">
+                    Informe a quantidade da carga enviada para lançar vazios retornados.
+                  </p>
+                ) : (
+                  <>
+                    <Campo label="Garrafões vazios retornados" htmlFor="qtdRetorno">
+                      <Input id="qtdRetorno" type="number" min={0} value={retornados} onChange={(e) => setRetornados(e.target.value)} />
+                    </Campo>
+                    <div className="grid gap-1 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                      <p className="font-medium">Impacto no depósito</p>
+                      <LinhaResumo rotulo="Vazios que voltam ao depósito" valor={sinal(nRetorno)} />
+                      <LinhaResumo rotulo="Abatimento no envase" valor={brl(abatRetorno)} />
+                      <LinhaResumo rotulo="Cheios que entram" valor={String(Math.max(0, recebidos))} />
+                    </div>
+                  </>
+                )}
+              </TabsContent>
             </div>
-          )}
+          </Tabs>
 
-          <div className="grid gap-1 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm sm:col-span-2">
+          <aside
+            aria-label="Resumo da Carga"
+            className="grid shrink-0 content-start gap-1 border-t border-border bg-primary/5 px-4 py-3 text-sm sm:px-6 lg:w-80 lg:gap-1.5 lg:overflow-y-auto lg:border-l lg:border-t-0 lg:py-4"
+          >
+            <p className="font-semibold max-lg:hidden">Resumo da Carga</p>
             {!avulsa && (
               <>
-                <div className="flex justify-between"><span>Valor total do envase ({enviados} un.)</span><span className="tabular-nums">{brl(totalEnvase)}</span></div>
-                <div className="flex justify-between text-destructive"><span>− Abatimento por avaria ({quebraCarga} un.)</span><span className="tabular-nums">{brl(abatAvaria)}</span></div>
-                <div className="flex justify-between text-destructive"><span>− Abatimento por retorno ({nRetorno} un.)</span><span className="tabular-nums">{brl(abatRetorno)}</span></div>
-                <div className="mt-1 flex justify-between border-t border-border pt-2 font-semibold"><span>Valor final a pagar à fonte</span><span className="tabular-nums">{brl(valorFinal)}</span></div>
+                <LinhaResumo className="max-lg:hidden" rotulo={`Valor total do envase (${enviados} un.)`} valor={brl(totalEnvase)} />
+                <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Abatimento por avaria (${quebraCarga} un.)`} valor={brl(abatAvaria)} />
+                <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Abatimento por retorno (${nRetorno} un.)`} valor={brl(abatRetorno)} />
+                <LinhaResumo className="font-semibold lg:mt-1 lg:border-t lg:border-border lg:pt-2" rotulo="Valor final a pagar à fonte" valor={brl(valorFinal)} />
               </>
             )}
-            {nNovos > 0 && (
-              <div className="flex justify-between"><span>Compra de vasilhames novos ({nNovos} un.)</span><span className="tabular-nums">{brl(totalNovos)}</span></div>
+            {nNovos > 0 && <LinhaResumo rotulo={`Compra de vasilhames novos (${nNovos} un.)`} valor={brl(totalNovos)} />}
+            {nQuebra > 0 && <LinhaResumo rotulo={`Perda por avaria (${nQuebra} un.)`} valor={brl(perdaTotal)} />}
+            {bonusTotal > 0 && (
+              <p data-testid="bonificacao-total" className="rounded-md border border-primary/40 bg-primary/10 px-2 py-1 font-semibold text-primary">
+                Bonificação da fonte: {bonusTotal} água(s)/envase(s)
+              </p>
             )}
-            {nQuebra > 0 && (
-              <div className="flex justify-between"><span>Perda por avaria ({nQuebra} un.)</span><span className="tabular-nums">{brl(perdaTotal)}</span></div>
+            {recebidos >= 0 ? (
+              <div className="flex justify-around gap-2 pt-1 text-center text-xs lg:mt-1 lg:border-t lg:border-border lg:pt-2">
+                <div><p className="text-muted-foreground">Cheios</p><p className="text-sm font-semibold tabular-nums">{sinal(deltaCheio)}</p></div>
+                <div><p className="text-muted-foreground">Vazios</p><p className="text-sm font-semibold tabular-nums">{sinal(deltaVazio)}</p></div>
+                <div><p className="text-muted-foreground">Patrimônio</p><p className="text-sm font-semibold tabular-nums">{sinal(deltaPatrimonio)}</p></div>
+              </div>
+            ) : (
+              <p className="text-xs font-medium text-destructive">Avarias + retornos excedem a quantidade da carga.</p>
             )}
-            <p className="text-xs text-muted-foreground">
-              {recebidos >= 0
-                ? `${avulsa ? "Sem entrada de carga" : `Entram ${recebidos} cheio(s) no estoque`}${nRetorno ? `, ${nRetorno} vazio(s) voltam ao depósito` : ""}${nNovos ? `, +${nNovos} casco(s) novos no patrimônio` : ""}${nQuebra ? ` e ${nQuebra} casco(s) saem do patrimônio${quebraCheio ? `; baixa de ${quebraCheio} cheio(s) por quebra interna` : "; sem baixa dos cheios no depósito"}` : ""}.`
-                : "Avarias + retornos excedem a quantidade da carga."}
-            </p>
-          </div>
+            {quebraCheio > 0 && (
+              <p className="text-xs text-muted-foreground max-lg:hidden">
+                Inclui baixa de {quebraCheio} cheio(s) do depósito por quebra interna ou de funcionário.
+              </p>
+            )}
+          </aside>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t border-border bg-background px-6 py-4">
           <Button variant="outline" onClick={() => setAberto(false)}>
             Cancelar
           </Button>

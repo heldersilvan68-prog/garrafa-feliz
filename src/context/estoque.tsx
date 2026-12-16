@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { paraMovimentoVasilhame, paraProduto, type ProdutoRow, type VasilhameRow } from "@/lib/mapeadores";
 import { type ItemComposicao, type Produto } from "@/lib/erp";
-import { aPrazo, calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldosNaFonte, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
+import { aPrazo, calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldosNaFonte, IMPACTO_AVARIA, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
 
 /** Dados completos da chegada de uma carga da fonte. */
 export type ChegadaCarga = {
@@ -16,9 +16,8 @@ export type ChegadaCarga = {
   custoEnvase: number;
   forma: string;
   vencimento?: string;
-  quebrados: number;
-  motivoAvaria: MotivoAvaria;
-  valorPerda: number;
+  /** Uma linha por motivo: cada quebra é gravada separadamente no histórico. */
+  avarias: { qtd: number; motivo: MotivoAvaria; valorPerda: number; funcionario?: string; bonificacao?: number }[];
   formaPerda: string;
   retornados: number;
   data: string;
@@ -593,11 +592,15 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       if (!userId) throw new Error("Sessão expirada");
       const p = produtos.find((x) => x.id === c.produtoId);
       if (!p) throw new Error("Produto não encontrado");
-      const quebrados = Math.max(0, Math.floor(c.quebrados));
+      const avarias = c.avarias
+        .map((a) => ({ ...a, qtd: Math.max(0, Math.floor(a.qtd)) }))
+        .filter((a) => a.qtd > 0);
+      const quebrados = avarias.reduce((t, a) => t + a.qtd, 0);
+      const bonificacao = avarias.reduce((t, a) => t + Math.max(0, Math.floor(a.bonificacao ?? 0)), 0);
       const retornados = Math.max(0, Math.floor(c.retornados));
       const novos = Math.max(0, Math.floor(c.novos ?? 0));
       const avulsa = c.enviados <= 0;
-      const { recebidos, quebraCarga, quebraCheio } = calcularChegadaCarga(c.enviados, quebrados, retornados, c.motivoAvaria);
+      const { recebidos, quebraCarga, quebraCheio } = calcularChegadaCarga(c.enviados, avarias, retornados);
       if (recebidos < 0) throw new Error("Avarias + retornos excedem a quantidade da carga");
       const r2 = (n: number) => Math.round(n * 100) / 100;
       const valorFinal = r2(Math.max(0, recebidos * c.custoEnvase));
@@ -631,7 +634,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
           produtoId: p.id,
           tipo: "entrada",
           qtd: recebidos,
-          motivo: `Chegada de carga · ${p.nome} (carga ${c.enviados}${quebrados ? ` · ${quebrados} quebra(s)` : ""}${retornados ? ` · ${retornados} retorno(s)` : ""})`,
+          motivo: `Chegada de carga · ${p.nome} (carga ${c.enviados}${quebrados ? ` · ${quebrados} quebra(s)` : ""}${retornados ? ` · ${retornados} retorno(s)` : ""})${bonificacao ? ` · Bonificação da fonte: ${bonificacao} água(s)/envase(s)` : ""}`,
           deltaCheio: recebidos,
           custoUnitario: c.custoEnvase,
           valorTotal: valorFinal,
@@ -670,44 +673,62 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       }
 
       if (quebrados > 0) {
-        let despesaId: string | undefined;
-        if (c.valorPerda > 0) {
-          const partes =
-            c.pagamentosPerda && c.pagamentosPerda.length > 0
-              ? c.pagamentosPerda.filter((x) => x.valor > 0)
-              : [{ forma: c.formaPerda, valor: c.valorPerda }];
+        const valorPerda = r2(avarias.reduce((t, a) => t + a.valorPerda, 0));
+        const partes =
+          c.pagamentosPerda && c.pagamentosPerda.length > 0
+            ? c.pagamentosPerda.filter((x) => x.valor > 0)
+            : [{ forma: c.formaPerda, valor: valorPerda }];
+        const rotulo = (a: (typeof avarias)[number]) => `${a.motivo}${a.funcionario ? ` (${a.funcionario})` : ""}`;
+        const lancarPerda = async (descricao: string, valor: number, formaParte: string, observacoes: string) => {
+          const { data: d, error } = await supabase
+            .from("expenses")
+            .insert({
+              user_id: userId,
+              descricao,
+              categoria: "Avarias/Perdas",
+              valor: r2(valor),
+              data: c.data,
+              forma: formaParte === "Dinheiro" ? "Dinheiro do Caixa" : formaParte,
+              status: "Pago" as const,
+              observacoes,
+            })
+            .select("id")
+            .single();
+          if (error) throw error;
+          return d?.id as string | undefined;
+        };
+        const local = avulsa ? "" : " na carga";
+        const unica = partes.length === 1 ? partes[0] : undefined;
+        // Pagamento dividido: uma despesa por forma, com todos os motivos na observação.
+        let despesaGeral: string | undefined;
+        if (!unica && valorPerda > 0) {
+          const motivos = avarias.map((a) => `${a.qtd}× ${rotulo(a)}`).join(" · ");
           for (const parte of partes) {
-            const forma = parte.forma === "Dinheiro" ? "Dinheiro do Caixa" : parte.forma;
-            const { data: d, error } = await supabase
-              .from("expenses")
-              .insert({
-                user_id: userId,
-                descricao: `Avaria/Perda${avulsa ? "" : " na carga"} · ${p.nome} (${quebrados} un.) — ${c.motivoAvaria}${partes.length > 1 ? ` (${parte.forma})` : ""}`,
-                categoria: "Avarias/Perdas",
-                valor: r2(parte.valor),
-                data: c.data,
-                forma,
-                status: "Pago" as const,
-                observacoes: c.motivoAvaria,
-              })
-              .select("id")
-              .single();
-            if (error) throw error;
-            despesaId ??= d?.id;
+            const idDespesa = await lancarPerda(`Avaria/Perda${local} · ${p.nome} (${quebrados} un.) — ${motivos} (${parte.forma})`, parte.valor, parte.forma, motivos);
+            despesaGeral ??= idDespesa;
           }
         }
-        await logar({
-          produtoId: p.id,
-          tipo: "avaria_cheio",
-          qtd: quebrados,
-          motivo: `${quebraCarga > 0 ? `${PREFIXO_AVARIA_CARGA} ` : ""}${c.motivoAvaria} · Saldos impactados: Patrimônio${quebraCheio > 0 ? " e Estoque Cheio" : " (Estoque Cheio preservado)"}`,
-          deltaCheio: -quebraCheio,
-          deltaVazio: 0,
-          deltaPatrimonio: -quebrados,
-          valorTotal: r2(c.valorPerda),
-          formaPagamento: c.pagamentosPerda?.map((x) => x.forma).join(" + ") || c.formaPerda,
-          despesaId,
-        });
+        for (const a of avarias) {
+          const impacto = IMPACTO_AVARIA[a.motivo];
+          // Forma única: uma despesa por motivo, para o fechamento do mês separar cada origem.
+          const despesaId =
+            unica && a.valorPerda > 0
+              ? await lancarPerda(`Avaria/Perda${local} · ${p.nome} (${a.qtd} un.) — ${rotulo(a)}`, a.valorPerda, unica.forma, rotulo(a))
+              : despesaGeral;
+          const bonus = Math.max(0, Math.floor(a.bonificacao ?? 0));
+          await logar({
+            produtoId: p.id,
+            tipo: "avaria_cheio",
+            qtd: a.qtd,
+            motivo: `${impacto === "carga" && !avulsa ? `${PREFIXO_AVARIA_CARGA} ` : ""}${rotulo(a)} · Saldos impactados: Patrimônio${impacto === "cheio" ? " e Estoque Cheio" : " (Estoque Cheio preservado)"}${bonus ? ` · Bonificação da fonte: ${bonus} água(s)/envase(s)` : ""}`,
+            deltaCheio: impacto === "cheio" ? -a.qtd : 0,
+            deltaVazio: 0,
+            deltaPatrimonio: -a.qtd,
+            valorTotal: r2(a.valorPerda),
+            formaPagamento: partes.map((x) => x.forma).join(" + ") || c.formaPerda,
+            despesaId,
+          });
+        }
       }
 
       if (retornados > 0 && !avulsa) {

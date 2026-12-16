@@ -117,8 +117,33 @@ export const aPrazo = (forma: string) => forma === "Boleto / A Prazo";
 export const MOTIVOS_AVARIA = [
   "Quebra na Fonte",
   "Quebra no Transporte/Carga",
+  "Quebra no Descarrego",
   "Quebra Interna no Depósito",
+  "Quebra por Funcionário",
 ] as const;
+
+export type MotivoAvaria = (typeof MOTIVOS_AVARIA)[number];
+
+/**
+ * Saldos afetados por motivo (o patrimônio sempre reduz):
+ * - carga: o quebrado não entra como cheio e é abatido do envase pago à fonte;
+ * - cheio: baixa um cheio do depósito, sem abatimento na fonte;
+ * - patrimonio: só o ativo, sem mexer nos saldos físicos.
+ */
+export const IMPACTO_AVARIA: Record<MotivoAvaria, "carga" | "cheio" | "patrimonio"> = {
+  "Quebra na Fonte": "carga",
+  "Quebra no Transporte/Carga": "carga",
+  "Quebra no Descarrego": "carga",
+  "Quebra Interna no Depósito": "cheio",
+  "Quebra por Funcionário": "cheio",
+};
+
+/** A fonte bonifica envases grátis por garrafão quebrado nela. */
+export const BONIFICACAO_POR_QUEBRA_NA_FONTE = 6;
+export const MOTIVO_COM_FUNCIONARIO: MotivoAvaria = "Quebra por Funcionário";
+
+export const bonificacaoFonte = (motivo: MotivoAvaria, qtd: number) =>
+  motivo === "Quebra na Fonte" ? Math.max(0, Math.floor(qtd)) * BONIFICACAO_POR_QUEBRA_NA_FONTE : 0;
 
 /** Prefixo das avarias ocorridas na carga (saem do saldo em trânsito na fonte). */
 export const PREFIXO_AVARIA_CARGA = "[Carga]";
@@ -143,15 +168,22 @@ export const FILTROS_HISTORICO: Record<"geral" | "cargas" | "rua", TipoMovVasilh
   rua: ["recolhido", "estorno", "devolucao_cliente", "venda_casco", "venda_completa"],
 };
 
-export type MotivoAvaria = (typeof MOTIVOS_AVARIA)[number];
+export type AvariaCarga = { qtd: number; motivo: MotivoAvaria };
 
-/** Separa a perda em trânsito da quebra de cheios já disponíveis no depósito. */
-export function calcularChegadaCarga(enviados: number, quebrados: number, retornados: number, motivo: MotivoAvaria) {
+/** Soma as avarias da carga separando perda em trânsito, quebra de cheios do depósito e baixa só do patrimônio. */
+export function calcularChegadaCarga(enviados: number, avarias: AvariaCarga[], retornados: number) {
   const carga = Math.max(0, Math.floor(enviados));
-  const perdas = Math.max(0, Math.floor(quebrados));
   const vaziosRetornados = carga > 0 ? Math.max(0, Math.floor(retornados)) : 0;
-  const quebraCheio = motivo === "Quebra Interna no Depósito" ? perdas : 0;
-  const quebraCarga = carga > 0 && quebraCheio === 0 ? perdas : 0;
+  let perdas = 0;
+  let quebraCarga = 0;
+  let quebraCheio = 0;
+  for (const a of avarias) {
+    const qtd = Math.max(0, Math.floor(a.qtd));
+    perdas += qtd;
+    const impacto = IMPACTO_AVARIA[a.motivo];
+    if (impacto === "cheio") quebraCheio += qtd;
+    else if (impacto === "carga" && carga > 0) quebraCarga += qtd;
+  }
   const recebidos = carga > 0 ? carga - quebraCarga - vaziosRetornados : 0;
   return { recebidos, quebraCarga, quebraCheio, deltaCheio: quebraCheio > 0 ? -quebraCheio : 0, deltaVazio: 0, deltaPatrimonio: perdas > 0 ? -perdas : 0 };
 }

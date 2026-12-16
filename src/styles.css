@@ -221,6 +221,15 @@
     width: fit-content;
   }
   [role="tab"] { white-space: normal; }
+  /* Abas com rolagem horizontal em vez de quebra de linha. */
+  [role="tablist"][data-abas-rolagem] {
+    flex-wrap: nowrap;
+    width: auto;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+  }
+  [data-abas-rolagem] [role="tab"] { white-space: nowrap; flex-shrink: 0; }
   .app-main h1 { overflow-wrap: anywhere; }
   .app-main .grid > *, [data-app-dialog] .grid > * { min-width: 0; }
   [data-app-dialog] [data-dialog-footer] {

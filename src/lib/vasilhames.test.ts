@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { expandirComposicao, type Produto } from "@/lib/erp";
-import { calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldoVasilhamesPedido, saldosNaFonte } from "@/lib/vasilhames";
+import { bonificacaoFonte, calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldoVasilhamesPedido, saldosNaFonte } from "@/lib/vasilhames";
 
 const produtos = [
   { id: "agua", retornavel: true },
@@ -102,29 +102,54 @@ describe("edição do patrimônio", () => {
 
 describe("avarias na chegada da carga", () => {
   it("Quebra na Fonte reduz só patrimônio e não recebe os quebrados", () => {
-    assert.deepEqual(calcularChegadaCarga(10, 2, 0, "Quebra na Fonte"), {
+    assert.deepEqual(calcularChegadaCarga(10, [{ qtd: 2, motivo: "Quebra na Fonte" }], 0), {
       recebidos: 8, quebraCarga: 2, quebraCheio: 0, deltaCheio: 0, deltaVazio: 0, deltaPatrimonio: -2,
     });
   });
   it("Quebra no Transporte/Carga reduz só patrimônio e não recebe os quebrados", () => {
-    assert.deepEqual(calcularChegadaCarga(10, 2, 0, "Quebra no Transporte/Carga"), {
+    assert.deepEqual(calcularChegadaCarga(10, [{ qtd: 2, motivo: "Quebra no Transporte/Carga" }], 0), {
       recebidos: 8, quebraCarga: 2, quebraCheio: 0, deltaCheio: 0, deltaVazio: 0, deltaPatrimonio: -2,
     });
   });
   it("Quebra Interna no Depósito reduz patrimônio e cheios, sem abater carga na fonte", () => {
-    assert.deepEqual(calcularChegadaCarga(10, 2, 0, "Quebra Interna no Depósito"), {
+    assert.deepEqual(calcularChegadaCarga(10, [{ qtd: 2, motivo: "Quebra Interna no Depósito" }], 0), {
       recebidos: 10, quebraCarga: 0, quebraCheio: 2, deltaCheio: -2, deltaVazio: 0, deltaPatrimonio: -2,
     });
   });
   it("avaria sem carga na fonte não consome vazios nem cheios do depósito", () => {
-    assert.deepEqual(calcularChegadaCarga(0, 2, 0, "Quebra na Fonte"), {
+    assert.deepEqual(calcularChegadaCarga(0, [{ qtd: 2, motivo: "Quebra na Fonte" }], 0), {
       recebidos: 0, quebraCarga: 0, quebraCheio: 0, deltaCheio: 0, deltaVazio: 0, deltaPatrimonio: -2,
     });
   });
   it("avaria interna sem carga dá baixa de cheios, nunca de vazios", () => {
-    assert.deepEqual(calcularChegadaCarga(0, 2, 0, "Quebra Interna no Depósito"), {
+    assert.deepEqual(calcularChegadaCarga(0, [{ qtd: 2, motivo: "Quebra Interna no Depósito" }], 0), {
       recebidos: 0, quebraCarga: 0, quebraCheio: 2, deltaCheio: -2, deltaVazio: 0, deltaPatrimonio: -2,
     });
+  });
+});
+
+describe("várias avarias na mesma carga", () => {
+  it("soma motivos diferentes: fonte e descarrego abatem a carga, interna e funcionário baixam cheios", () => {
+    assert.deepEqual(
+      calcularChegadaCarga(50, [
+        { qtd: 6, motivo: "Quebra na Fonte" },
+        { qtd: 1, motivo: "Quebra no Descarrego" },
+        { qtd: 2, motivo: "Quebra Interna no Depósito" },
+        { qtd: 1, motivo: "Quebra por Funcionário" },
+      ], 3),
+      { recebidos: 40, quebraCarga: 7, quebraCheio: 3, deltaCheio: -3, deltaVazio: 0, deltaPatrimonio: -10 },
+    );
+  });
+  it("sem avarias a carga entra inteira", () => {
+    assert.deepEqual(calcularChegadaCarga(50, [], 0), {
+      recebidos: 50, quebraCarga: 0, quebraCheio: 0, deltaCheio: 0, deltaVazio: 0, deltaPatrimonio: 0,
+    });
+  });
+  it("bonifica 6 envases por garrafão quebrado na fonte e nada nos outros motivos", () => {
+    assert.equal(bonificacaoFonte("Quebra na Fonte", 6), 36);
+    assert.equal(bonificacaoFonte("Quebra na Fonte", 1), 6);
+    assert.equal(bonificacaoFonte("Quebra no Transporte/Carga", 6), 0);
+    assert.equal(bonificacaoFonte("Quebra por Funcionário", 6), 0);
   });
 });
 
