@@ -24,7 +24,7 @@ import { Campo } from "@/components/ui/campo";
 import { InputMoeda } from "@/components/ui/input-moeda";
 import { brl, getDadosMedidaProduto } from "@/lib/erp";
 import { hojeISO } from "@/lib/caixa";
-import { aPrazo, bonificacaoFonte, BONIFICACAO_POR_QUEBRA_NA_FONTE, calcularChegadaCarga, FORMAS_COMPRA, MOTIVO_COM_FUNCIONARIO, MOTIVOS_AVARIA, type MotivoAvaria } from "@/lib/vasilhames";
+import { aPrazo, IMPACTO_AVARIA, bonificacaoFonte, BONIFICACAO_POR_QUEBRA_NA_FONTE, calcularChegadaCarga, FORMAS_COMPRA, MOTIVO_COM_FUNCIONARIO, MOTIVOS_AVARIA, perdaPadraoAvaria, type MotivoAvaria } from "@/lib/vasilhames";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { CATEGORIA_COMPRA_MERCADORIA, CATEGORIA_ENVASE } from "@/lib/despesas";
@@ -602,7 +602,8 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
 
   const produto = vasilhames.find((p) => p.id === id);
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  const perdaPadrao = r2((produto?.custoCasco || 0) + (produto?.custoEnvase || 0));
+  const perdaDe = (motivo: MotivoAvaria) => perdaPadraoAvaria(motivo, produto?.custoCasco || 0, produto?.custoEnvase || 0);
+  const perdaPadrao = perdaDe(MOTIVOS_AVARIA[0]);
   const quantidadeCarga = qtd ?? String(Math.max(0, emTransitoPorProduto[id] ?? 0));
   const enviados = Math.max(0, Math.floor(Number(quantidadeCarga) || 0));
   const avulsa = enviados === 0;
@@ -648,7 +649,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   useEffect(() => {
     if (!aberto || !produto) return;
     setCustoEnvase(produto.custoEnvase || 0);
-    setLinhas((atual) => atual.map((l) => ({ ...l, unit: perdaPadrao, totalManual: null })));
+    setLinhas((atual) => atual.map((l) => ({ ...l, unit: perdaDe(l.motivo), totalManual: null })));
     setNovoUnit(produto.custoCasco || 0);
     setNovoTotalManual(null);
     setQtd(null);
@@ -861,7 +862,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
                       />
                     </Campo>
                     <Campo label="Motivo da avaria">
-                      <Select value={a.motivo} onValueChange={(v) => setLinha(a.chave, { motivo: v as MotivoAvaria, bonusManual: null })}>
+                      <Select value={a.motivo} onValueChange={(v) => setLinha(a.chave, { motivo: v as MotivoAvaria, unit: perdaDe(v as MotivoAvaria), totalManual: null, bonusManual: null })}>
                         <SelectTrigger aria-label={`Motivo da avaria ${i + 1}`}>
                           <SelectValue />
                         </SelectTrigger>
@@ -874,7 +875,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
                         </SelectContent>
                       </Select>
                     </Campo>
-                    <Campo label="Valor da perda por unidade (R$)" dica="Casco + envase (editável).">
+                    <Campo label="Valor da perda por unidade (R$)" dica={IMPACTO_AVARIA[a.motivo] === "carga" ? "Só o garrafão: a água não é paga (editável)." : "Garrafão + água já paga (editável)."}>
                       <InputMoeda valor={a.unit} onValor={(n) => setLinha(a.chave, { unit: n, totalManual: null })} />
                     </Campo>
                     <Campo label="Valor total da perda (R$)" dica="Calculado automaticamente (editável).">

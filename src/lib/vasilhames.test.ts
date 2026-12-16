@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { expandirComposicao, type Produto } from "@/lib/erp";
-import { bonificacaoFonte, calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldoVasilhamesPedido, saldosNaFonte } from "@/lib/vasilhames";
+import { bonificacaoFonte, perdaPadraoAvaria, calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldoVasilhamesPedido, saldosNaFonte } from "@/lib/vasilhames";
 
 const produtos = [
   { id: "agua", retornavel: true },
@@ -150,6 +150,21 @@ describe("várias avarias na mesma carga", () => {
     assert.equal(bonificacaoFonte("Quebra na Fonte", 1), 6);
     assert.equal(bonificacaoFonte("Quebra no Transporte/Carga", 6), 0);
     assert.equal(bonificacaoFonte("Quebra por Funcionário", 6), 0);
+  });
+
+  it("quebra na carga ou no descarrego perde só o garrafão; no depósito perde garrafão e água", () => {
+    assert.equal(perdaPadraoAvaria("Quebra no Descarrego", 25, 7.24), 25);
+    assert.equal(perdaPadraoAvaria("Quebra no Transporte/Carga", 25, 7.24), 25);
+    assert.equal(perdaPadraoAvaria("Quebra na Fonte", 25, 7.24), 25);
+    assert.equal(perdaPadraoAvaria("Quebra Interna no Depósito", 25, 7.24), 32.24);
+    assert.equal(perdaPadraoAvaria("Quebra por Funcionário", 25, 7.24), 32.24);
+  });
+
+  it("cada quebra no descarrego abate um envase de 7,24 do valor pago à fonte", () => {
+    const { quebraCarga, recebidos } = calcularChegadaCarga(50, [{ qtd: 2, motivo: "Quebra no Descarrego" }], 0);
+    assert.equal(quebraCarga, 2);
+    assert.equal(recebidos, 48);
+    assert.equal(Math.round(quebraCarga * 7.24 * 100) / 100, 14.48);
   });
 });
 

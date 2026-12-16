@@ -145,6 +145,13 @@ export const MOTIVO_COM_FUNCIONARIO: MotivoAvaria = "Quebra por Funcionário";
 export const bonificacaoFonte = (motivo: MotivoAvaria, qtd: number) =>
   motivo === "Quebra na Fonte" ? Math.max(0, Math.floor(qtd)) * BONIFICACAO_POR_QUEBRA_NA_FONTE : 0;
 
+/**
+ * Perda sugerida por garrafão: na carga (fonte, transporte, descarrego) a água não é paga,
+ * então o prejuízo é só o casco; no depósito perde-se o casco e a água já paga.
+ */
+export const perdaPadraoAvaria = (motivo: MotivoAvaria, custoCasco: number, custoEnvase: number) =>
+  Math.round(((custoCasco || 0) + (IMPACTO_AVARIA[motivo] === "carga" ? 0 : custoEnvase || 0)) * 100) / 100;
+
 /** Prefixo das avarias ocorridas na carga (saem do saldo em trânsito na fonte). */
 export const PREFIXO_AVARIA_CARGA = "[Carga]";
 
