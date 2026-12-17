@@ -243,7 +243,13 @@ export function PdvDrawer({
     toast.success(`${p.nome} adicionado.`);
   };
 
-  useLeitorPdv(aberto && !isSubmitting, (codigo) => {
+  useLeitorPdv(aberto && !isSubmitting, (codigo, doCampoCliente) => {
+    if (doCampoCliente) {
+      // Os dígitos ficaram visíveis durante a detecção; uma leitura confirmada não é busca de cliente.
+      setBusca("");
+      setClienteId("");
+      setListaAberta(false);
+    }
     setCodigoBarras(codigo);
     lerCodigo(codigo);
   });
