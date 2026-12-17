@@ -253,6 +253,15 @@ export const lerFaltantes = (motivo: string | null | undefined) => {
   };
 };
 
+/** Identifica entregas posteriores sem mudar o tipo persistido ou seus efeitos. */
+export function rotuloMovimentoVasilhame(m: Pick<MovimentoVasilhame, "tipo" | "motivo" | "qtd">) {
+  const entregues = lerFaltantes(m.motivo).entregues;
+  if (m.tipo === "entrada" && entregues > 0) {
+    return entregues >= m.qtd ? "Retorno do frete" : "Chegada de carga + retorno do frete";
+  }
+  return LABEL_MOV[m.tipo] ?? m.tipo;
+}
+
 /** Cheios já pagos que ainda estão com o frete, por produto (histórico em ordem cronológica). */
 export function faltantesPagosPendentes(movimentos: Array<{ produtoId: string | null; tipo: string; motivo: string | null }>) {
   const saldos: Record<string, number> = {};

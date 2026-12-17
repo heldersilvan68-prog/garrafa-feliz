@@ -86,7 +86,7 @@ export function ControleQuebras() {
               <Indicador titulo="Cargas recebidas" valor={String(r.cargas)} nota={`${r.cheiosRecebidos} cheios entraram no depósito`} />
               <Indicador titulo="Pago à fonte (envase)" valor={brl(r.pagoFonte)} nota={r.cheiosRecebidos > 0 ? `${brl(r.pagoFonte / r.cheiosRecebidos)} por cheio recebido` : "Sem cargas no período"} />
               <Indicador titulo="Vazios enviados à fonte" valor={String(r.enviadosFonte)} nota={`${r.retornadosSemEnvase} voltaram sem envasar`} />
-              <Indicador destaque={pendentesFrete > 0} titulo="Faltaram na carga (com o frete)" valor={String(r.faltaram)} nota={`${r.faltantesEntregues} entregues depois · ${pendentesFrete} já pagos ainda pendentes`} />
+              <Indicador destaque={pendentesFrete > 0} titulo="Águas pendentes com o frete" valor={String(pendentesFrete)} nota={pendentesFrete > 0 ? "Já pagas · aguardando o retorno do frete" : "Tudo recebido · nenhuma água pendente"} />
               <Indicador titulo="Vasilhames novos comprados" valor={String(r.novos)} nota={brl(r.valorNovos)} />
             </div>
 

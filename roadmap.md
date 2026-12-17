@@ -166,6 +166,7 @@
 - [x] Confirmado pelo usuário: 6 águas por garrafão quebrado na fonte × R$ 3,24, descontado do pagamento final
 
 # Cheios faltando na carga (ficaram com o frete)
+- [x] Mostrar apenas saldo atual no quadro de pendentes e identificar entregas posteriores como Retorno do frete, preservando o histórico
 - [x] Lançar faltantes na chegada: não entram no estoque e ficam pendentes com o frete
 - [x] Receber os faltantes depois sem cobrar de novo quando já foram pagos
 - [x] Mostrar faltantes do período e pendentes no controle de quebras e cargas

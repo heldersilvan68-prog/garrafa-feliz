@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { lerAvaria, resumoQuebras } from "@/lib/quebras";
-import { faltantesPagosPendentes, lerFaltantes, notaFaltando, notaFaltantesEntregues, bonificacaoFonte, VALOR_AGUA_PADRAO, calcularChegadaCarga, calcularPagamentoCarga, perdaPadraoAvaria, type MovimentoVasilhame } from "@/lib/vasilhames";
+import { rotuloMovimentoVasilhame, faltantesPagosPendentes, lerFaltantes, notaFaltando, notaFaltantesEntregues, bonificacaoFonte, VALOR_AGUA_PADRAO, calcularChegadaCarga, calcularPagamentoCarga, perdaPadraoAvaria, type MovimentoVasilhame } from "@/lib/vasilhames";
 
 describe("pagamento da carga com bonificação e boia", () => {
   it("a bonificação da fonte desconta do pagamento da carga", () => {
@@ -84,6 +84,25 @@ describe("controle de quebras", () => {
 });
 
 describe("cheios faltando na carga (ficaram com o frete)", () => {
+  it("reduz a pendência a cada retorno, zera ao receber tudo e preserva o histórico", () => {
+    const historico = [
+      mov({ produtoId: "agua", tipo: "entrada", qtd: 38, motivo: `Chegada de carga (carga 50)${notaFaltando(12, true)}` }),
+      mov({ produtoId: "agua", tipo: "entrada", qtd: 5, motivo: notaFaltantesEntregues(5) }),
+      mov({ produtoId: "agua", tipo: "entrada", qtd: 7, motivo: notaFaltantesEntregues(7) }),
+    ];
+    const saldo = (n: number) => faltantesPagosPendentes(historico.slice(0, n).map(m => ({ ...m, produtoId: m.produtoId ?? null, motivo: m.motivo ?? null })));
+    assert.deepEqual(saldo(1), { agua: 12 });
+    assert.deepEqual(saldo(2), { agua: 7 });
+    assert.deepEqual(saldo(3), { agua: 0 });
+    assert.equal(resumoQuebras(historico).faltaram, 12);
+    assert.equal(resumoQuebras(historico).faltantesEntregues, 12);
+  });
+  it("identifica retorno do frete e entrega mista sem renomear cargas normais", () => {
+    assert.equal(rotuloMovimentoVasilhame(mov({ tipo: "entrada", qtd: 12, motivo: notaFaltantesEntregues(12) })), "Retorno do frete");
+    assert.equal(rotuloMovimentoVasilhame(mov({ tipo: "entrada", qtd: 50, motivo: notaFaltantesEntregues(12) })), "Chegada de carga + retorno do frete");
+    assert.equal(rotuloMovimentoVasilhame(mov({ tipo: "entrada", qtd: 50 })), "Chegada de carga cheia");
+    assert.equal(rotuloMovimentoVasilhame(mov({ tipo: "envasado", qtd: 50 })), "Envase na fonte");
+  });
   it("os faltantes não entram no estoque na chegada", () => {
     assert.equal(calcularChegadaCarga(50, [], 0, 3).recebidos, 47);
   });

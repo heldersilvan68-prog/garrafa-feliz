@@ -36,7 +36,7 @@ import {
 import { useClientes } from "@/context/clientes";
 import { useEstoque } from "@/context/estoque";
 import { brl } from "@/lib/erp";
-import { FILTROS_HISTORICO, LABEL_MOV, resumoVasilhames } from "@/lib/vasilhames";
+import { FILTROS_HISTORICO, rotuloMovimentoVasilhame, resumoVasilhames } from "@/lib/vasilhames";
 import { saldoVasilhamesPedido } from "@/lib/vasilhames";
 import { expandirComposicao } from "@/lib/erp";
 import { usePedidos } from "@/context/pedidos";
@@ -254,7 +254,7 @@ function Vasilhames() {
                   <TableCell className="whitespace-nowrap">
                     {new Date(m.em).toLocaleString("pt-BR")}
                   </TableCell>
-                  <TableCell>{LABEL_MOV[m.tipo] ?? m.tipo}</TableCell>
+                  <TableCell>{rotuloMovimentoVasilhame(m)}</TableCell>
                   <TableCell>
                     {m.motivo ?? "—"}
                     <span className="ml-1 text-xs">
