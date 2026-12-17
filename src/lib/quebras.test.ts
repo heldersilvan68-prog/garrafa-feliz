@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { lerAvaria, resumoQuebras } from "@/lib/quebras";
-import { calcularChegadaCarga, calcularPagamentoCarga, perdaPadraoAvaria, type MovimentoVasilhame } from "@/lib/vasilhames";
+import { bonificacaoFonte, VALOR_AGUA_PADRAO, calcularChegadaCarga, calcularPagamentoCarga, perdaPadraoAvaria, type MovimentoVasilhame } from "@/lib/vasilhames";
 
 describe("pagamento da carga com bonificação e boia", () => {
   it("a bonificação da fonte desconta do pagamento da carga", () => {
@@ -10,6 +10,12 @@ describe("pagamento da carga com bonificação e boia", () => {
     assert.equal(p.abatAvaria, 43.44);
     assert.equal(p.abatBonificacao, 116.64);
     assert.equal(p.valorFinal, 201.92);
+  });
+  it("2 garrafões quebrados na fonte bonificam 12 águas e descontam 38,88 do pagamento final", () => {
+    assert.equal(bonificacaoFonte("Quebra na Fonte", 2), 12);
+    const p = calcularPagamentoCarga({ enviados: 50, custoEnvase: 7.24, avarias: [{ qtd: 2, motivo: "Quebra na Fonte" }], retornados: 0, bonificacao: 12, valorBonificacao: VALOR_AGUA_PADRAO });
+    assert.equal(p.abatBonificacao, 38.88);
+    assert.equal(p.valorFinal, 308.64);
   });
   it("a bonificação nunca deixa o pagamento negativo", () => {
     const p = calcularPagamentoCarga({ enviados: 2, custoEnvase: 7.24, avarias: [{ qtd: 1, motivo: "Quebra na Fonte" }], retornados: 0, bonificacao: 6, valorBonificacao: 3.24 });

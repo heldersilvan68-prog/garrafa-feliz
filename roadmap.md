@@ -163,4 +163,4 @@
 - [x] Bonificação da fonte desconta do pagamento da carga (valor por água editável)
 - [x] Motivo "Boia": não entra como cheio, perde o garrafão e paga só a água
 - [x] Área de controle de quebras e cargas por período em Vasilhames
-- [ ] Confirmar com o usuário o valor descontado por água bonificada (em uso: R$ 3,24)
+- [x] Confirmado pelo usuário: 6 águas por garrafão quebrado na fonte × R$ 3,24, descontado do pagamento final
