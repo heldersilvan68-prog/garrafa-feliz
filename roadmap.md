@@ -169,4 +169,4 @@
 - [x] Lançar faltantes na chegada: não entram no estoque e ficam pendentes com o frete
 - [x] Receber os faltantes depois sem cobrar de novo quando já foram pagos
 - [x] Mostrar faltantes do período e pendentes no controle de quebras e cargas
-- [ ] Confirmar com o usuário se os faltantes são pagos junto com a carga (em uso: sim)
+- [x] Confirmado pelo usuário: faltantes são pagos junto com a carga
