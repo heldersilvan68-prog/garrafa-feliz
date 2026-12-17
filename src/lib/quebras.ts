@@ -13,10 +13,13 @@ export function lerAvaria(motivo: string | undefined) {
   const texto = (motivo ?? "").trim();
   const naCarga = texto.startsWith(PREFIXO_AVARIA_CARGA);
   const principal = (naCarga ? texto.slice(PREFIXO_AVARIA_CARGA.length) : texto).split(" · ")[0]?.trim() ?? "";
-  const conhecido = MOTIVOS_AVARIA.find((m) => principal === m || principal.startsWith(`${m} (`));
-  const responsavel = conhecido && principal.length > conhecido.length ? principal.slice(conhecido.length + 2, -1).trim() : "";
+  const principalUnificado = /^(Quebra no Transporte\/Carga|Quebra no Descarrego)(\s*\(|$)/.test(principal)
+    ? principal.replace(/^Quebra no Transporte\/Carga|^Quebra no Descarrego/, "Quebra na Carga")
+    : principal;
+  const conhecido = MOTIVOS_AVARIA.find((m) => principalUnificado === m || principalUnificado.startsWith(`${m} (`));
+  const responsavel = conhecido && principalUnificado.length > conhecido.length ? principalUnificado.slice(conhecido.length + 2, -1).trim() : "";
   return {
-    motivo: conhecido ?? (principal || "Sem motivo informado"),
+    motivo: conhecido ?? (principalUnificado || "Sem motivo informado"),
     naCarga,
     responsavel,
     bonificacao: Number(/Bonificação da fonte: (\d+)/.exec(texto)?.[1] ?? 0),

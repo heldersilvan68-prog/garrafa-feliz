@@ -50,6 +50,15 @@ describe("controle de quebras", () => {
     assert.equal(lerAvaria("Caiu do caminhão").motivo, "Caiu do caminhão");
     assert.equal(lerAvaria(undefined).motivo, "Sem motivo informado");
   });
+  it("reúne os motivos antigos de transporte e descarrego em Quebra na Carga", () => {
+    assert.equal(lerAvaria("[Carga] Quebra no Transporte/Carga · Saldos impactados: Patrimônio").motivo, "Quebra na Carga");
+    assert.equal(lerAvaria("[Carga] Quebra no Descarrego · Saldos impactados: Patrimônio").motivo, "Quebra na Carga");
+    const r = resumoQuebras([
+      mov({ tipo: "avaria_cheio", qtd: 2, valorTotal: 50, motivo: "[Carga] Quebra no Transporte/Carga" }),
+      mov({ tipo: "avaria_cheio", qtd: 1, valorTotal: 25, motivo: "[Carga] Quebra no Descarrego" }),
+    ]);
+    assert.deepEqual(r.porMotivo.map((m) => [m.motivo, m.qtd, m.prejuizo]), [["Quebra na Carga", 3, 75]]);
+  });
   it("soma quantidade e valor por motivo e os números das cargas do período", () => {
     const r = resumoQuebras([
       mov({ tipo: "entrada", qtd: 41, valorTotal: 186.68, motivo: "Chegada de carga · Água 20L (carga 50 · 9 quebra(s))" }),

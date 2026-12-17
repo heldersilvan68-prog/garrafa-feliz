@@ -116,8 +116,7 @@ export const aPrazo = (forma: string) => forma === "Boleto / A Prazo";
 
 export const MOTIVOS_AVARIA = [
   "Quebra na Fonte",
-  "Quebra no Transporte/Carga",
-  "Quebra no Descarrego",
+  "Quebra na Carga",
   "Quebra Interna no Depósito",
   "Quebra por Funcionário",
   "Boia",
@@ -133,8 +132,7 @@ export type MotivoAvaria = (typeof MOTIVOS_AVARIA)[number];
  */
 export const IMPACTO_AVARIA: Record<MotivoAvaria, "carga" | "cheio" | "patrimonio"> = {
   "Quebra na Fonte": "carga",
-  "Quebra no Transporte/Carga": "carga",
-  "Quebra no Descarrego": "carga",
+  "Quebra na Carga": "carga",
   "Quebra Interna no Depósito": "cheio",
   "Quebra por Funcionário": "cheio",
   // Boia: chega quebrado na carga, não entra como cheio, mas a água ainda é paga à fonte.
@@ -153,7 +151,7 @@ export const bonificacaoFonte = (motivo: MotivoAvaria, qtd: number) =>
   motivo === "Quebra na Fonte" ? Math.max(0, Math.floor(qtd)) * BONIFICACAO_POR_QUEBRA_NA_FONTE : 0;
 
 /**
- * Perda sugerida por garrafão: na carga (fonte, transporte, descarrego) a água não é paga,
+ * Perda sugerida por garrafão: na carga (fonte ou transporte/descarrego) a água não é paga,
  * então o prejuízo é só o casco; no depósito perde-se o casco e a água já paga.
  */
 export const perdaPadraoAvaria = (motivo: MotivoAvaria, custoCasco: number, custoEnvase: number) =>

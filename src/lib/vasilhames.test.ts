@@ -106,8 +106,8 @@ describe("avarias na chegada da carga", () => {
       recebidos: 8, quebraCarga: 2, quebraCheio: 0, deltaCheio: 0, deltaVazio: 0, deltaPatrimonio: -2,
     });
   });
-  it("Quebra no Transporte/Carga reduz só patrimônio e não recebe os quebrados", () => {
-    assert.deepEqual(calcularChegadaCarga(10, [{ qtd: 2, motivo: "Quebra no Transporte/Carga" }], 0), {
+  it("Quebra na Carga reduz só patrimônio e não recebe os quebrados", () => {
+    assert.deepEqual(calcularChegadaCarga(10, [{ qtd: 2, motivo: "Quebra na Carga" }], 0), {
       recebidos: 8, quebraCarga: 2, quebraCheio: 0, deltaCheio: 0, deltaVazio: 0, deltaPatrimonio: -2,
     });
   });
@@ -129,11 +129,11 @@ describe("avarias na chegada da carga", () => {
 });
 
 describe("várias avarias na mesma carga", () => {
-  it("soma motivos diferentes: fonte e descarrego abatem a carga, interna e funcionário baixam cheios", () => {
+  it("soma motivos diferentes: fonte e carga abatem o envase, interna e funcionário baixam cheios", () => {
     assert.deepEqual(
       calcularChegadaCarga(50, [
         { qtd: 6, motivo: "Quebra na Fonte" },
-        { qtd: 1, motivo: "Quebra no Descarrego" },
+        { qtd: 1, motivo: "Quebra na Carga" },
         { qtd: 2, motivo: "Quebra Interna no Depósito" },
         { qtd: 1, motivo: "Quebra por Funcionário" },
       ], 3),
@@ -148,20 +148,19 @@ describe("várias avarias na mesma carga", () => {
   it("bonifica 6 envases por garrafão quebrado na fonte e nada nos outros motivos", () => {
     assert.equal(bonificacaoFonte("Quebra na Fonte", 6), 36);
     assert.equal(bonificacaoFonte("Quebra na Fonte", 1), 6);
-    assert.equal(bonificacaoFonte("Quebra no Transporte/Carga", 6), 0);
+    assert.equal(bonificacaoFonte("Quebra na Carga", 6), 0);
     assert.equal(bonificacaoFonte("Quebra por Funcionário", 6), 0);
   });
 
-  it("quebra na carga ou no descarrego perde só o garrafão; no depósito perde garrafão e água", () => {
-    assert.equal(perdaPadraoAvaria("Quebra no Descarrego", 25, 7.24), 25);
-    assert.equal(perdaPadraoAvaria("Quebra no Transporte/Carga", 25, 7.24), 25);
+  it("quebra na carga perde só o garrafão; no depósito perde garrafão e água", () => {
+    assert.equal(perdaPadraoAvaria("Quebra na Carga", 25, 7.24), 25);
     assert.equal(perdaPadraoAvaria("Quebra na Fonte", 25, 7.24), 25);
     assert.equal(perdaPadraoAvaria("Quebra Interna no Depósito", 25, 7.24), 32.24);
     assert.equal(perdaPadraoAvaria("Quebra por Funcionário", 25, 7.24), 32.24);
   });
 
-  it("cada quebra no descarrego abate um envase de 7,24 do valor pago à fonte", () => {
-    const { quebraCarga, recebidos } = calcularChegadaCarga(50, [{ qtd: 2, motivo: "Quebra no Descarrego" }], 0);
+  it("cada quebra na carga abate um envase de 7,24 do valor pago à fonte", () => {
+    const { quebraCarga, recebidos } = calcularChegadaCarga(50, [{ qtd: 2, motivo: "Quebra na Carga" }], 0);
     assert.equal(quebraCarga, 2);
     assert.equal(recebidos, 48);
     assert.equal(Math.round(quebraCarga * 7.24 * 100) / 100, 14.48);
