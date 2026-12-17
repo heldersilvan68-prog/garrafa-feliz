@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowDownLeft, ExternalLink, Recycle } from "lucide-react";
 import { PatrimonioDialog } from "@/components/estoque/patrimonio-dialog";
+import { ControleQuebras } from "@/components/estoque/controle-quebras";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
@@ -212,6 +213,8 @@ function Vasilhames() {
           );
         })}
       </div>
+
+      <ControleQuebras />
 
       <Card className="shadow-[var(--shadow-card)]">
         <CardHeader>

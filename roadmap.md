@@ -157,4 +157,10 @@
 - [x] Várias avarias por carga, cada uma gravada com seu motivo; novos motivos e funcionário responsável
 - [x] Bonificação automática de 6 envases por quebra na fonte, editável e registrada no histórico
 - [x] Janela em 4 abas com contadores e resumo fixo
-- [ ] Confirmar com o usuário o impacto de "Quebra no Descarrego" e "Quebra por Funcionário"
+- [x] Confirmado: descarrego abate a fonte; funcionário baixa um cheio
+
+# Bonificação, boia e controle de quebras
+- [x] Bonificação da fonte desconta do pagamento da carga (valor por água editável)
+- [x] Motivo "Boia": não entra como cheio, perde o garrafão e paga só a água
+- [x] Área de controle de quebras e cargas por período em Vasilhames
+- [ ] Confirmar com o usuário o valor descontado por água bonificada (em uso: R$ 3,24)

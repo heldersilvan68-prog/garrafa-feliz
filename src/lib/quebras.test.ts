@@ -1,0 +1,69 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { lerAvaria, resumoQuebras } from "@/lib/quebras";
+import { calcularChegadaCarga, calcularPagamentoCarga, perdaPadraoAvaria, type MovimentoVasilhame } from "@/lib/vasilhames";
+
+describe("pagamento da carga com bonificação e boia", () => {
+  it("a bonificação da fonte desconta do pagamento da carga", () => {
+    // 50 enviados, 6 quebras na fonte: paga 44 × 7,24 = 318,56 e desconta 36 águas × 3,24 = 116,64.
+    const p = calcularPagamentoCarga({ enviados: 50, custoEnvase: 7.24, avarias: [{ qtd: 6, motivo: "Quebra na Fonte" }], retornados: 0, bonificacao: 36, valorBonificacao: 3.24 });
+    assert.equal(p.abatAvaria, 43.44);
+    assert.equal(p.abatBonificacao, 116.64);
+    assert.equal(p.valorFinal, 201.92);
+  });
+  it("a bonificação nunca deixa o pagamento negativo", () => {
+    const p = calcularPagamentoCarga({ enviados: 2, custoEnvase: 7.24, avarias: [{ qtd: 1, motivo: "Quebra na Fonte" }], retornados: 0, bonificacao: 6, valorBonificacao: 3.24 });
+    assert.equal(p.abatBonificacao, 7.24);
+    assert.equal(p.valorFinal, 0);
+  });
+  it("a boia não entra como cheio, sai do patrimônio e ainda paga a água de 3,24", () => {
+    assert.deepEqual(calcularChegadaCarga(50, [{ qtd: 2, motivo: "Boia" }], 0),
+      { recebidos: 48, quebraCarga: 2, quebraCheio: 0, deltaCheio: 0, deltaVazio: 0, deltaPatrimonio: -2 });
+    const p = calcularPagamentoCarga({ enviados: 50, custoEnvase: 7.24, avarias: [{ qtd: 2, motivo: "Boia" }], retornados: 0 });
+    assert.equal(p.aguaBoia, 6.48);
+    // 48 × 7,24 + 2 × 3,24
+    assert.equal(p.valorFinal, 354);
+  });
+  it("na boia o prejuízo sugerido continua sendo o garrafão (a água vai no pagamento da carga)", () => {
+    assert.equal(perdaPadraoAvaria("Boia", 25, 7.24), 25);
+  });
+  it("sem carga não há pagamento de água de boia", () => {
+    assert.equal(calcularPagamentoCarga({ enviados: 0, custoEnvase: 7.24, avarias: [{ qtd: 2, motivo: "Boia" }], retornados: 0 }).valorFinal, 0);
+  });
+});
+
+const mov = (d: Partial<MovimentoVasilhame> & Pick<MovimentoVasilhame, "tipo" | "qtd">): MovimentoVasilhame =>
+  ({ id: String(Math.random()), deltaCheio: 0, deltaVazio: 0, deltaPatrimonio: 0, em: "2026-12-10T12:00:00Z", ...d });
+
+describe("controle de quebras", () => {
+  it("lê motivo, responsável, bonificação e água paga do histórico", () => {
+    assert.deepEqual(lerAvaria("[Carga] Quebra na Fonte · Saldos impactados: Patrimônio (Estoque Cheio preservado) · Bonificação da fonte: 36 água(s)/envase(s) · Desconto da bonificação: R$ 1.116,64"),
+      { motivo: "Quebra na Fonte", naCarga: true, responsavel: "", bonificacao: 36, descontoBonificacao: 1116.64, aguaPaga: 0 });
+    assert.equal(lerAvaria("Quebra por Funcionário (João Silva) · Saldos impactados: Patrimônio e Estoque Cheio").responsavel, "João Silva");
+    assert.equal(lerAvaria("[Carga] Boia · Saldos impactados: Patrimônio · Água paga à fonte: R$ 6,48").aguaPaga, 6.48);
+    assert.equal(lerAvaria("Caiu do caminhão").motivo, "Caiu do caminhão");
+    assert.equal(lerAvaria(undefined).motivo, "Sem motivo informado");
+  });
+  it("soma quantidade e valor por motivo e os números das cargas do período", () => {
+    const r = resumoQuebras([
+      mov({ tipo: "entrada", qtd: 41, valorTotal: 186.68, motivo: "Chegada de carga · Água 20L (carga 50 · 9 quebra(s))" }),
+      mov({ tipo: "avaria_cheio", qtd: 6, valorTotal: 150, motivo: "[Carga] Quebra na Fonte · Saldos impactados: Patrimônio · Bonificação da fonte: 36 água(s)/envase(s) · Desconto da bonificação: R$ 116,64" }),
+      mov({ tipo: "avaria_cheio", qtd: 2, valorTotal: 50, motivo: "[Carga] Boia · Saldos impactados: Patrimônio · Água paga à fonte: R$ 6,48" }),
+      mov({ tipo: "avaria_cheio", qtd: 1, valorTotal: 32.24, deltaCheio: -1, motivo: "Quebra por Funcionário (João) · Saldos impactados: Patrimônio e Estoque Cheio" }),
+      mov({ tipo: "envasado", qtd: 50 }),
+      mov({ tipo: "retorno_sem_envase", qtd: 3 }),
+      mov({ tipo: "compra", qtd: 10, valorTotal: 250, deltaPatrimonio: 10 }),
+      mov({ tipo: "entrada", qtd: 20, valorTotal: 400, motivo: "Compra de mercadoria" }),
+    ]);
+    assert.equal(r.quebrados, 9);
+    assert.equal(r.prejuizo, 238.72);
+    assert.equal(r.bonificacao, 36);
+    assert.equal(r.descontoBonificacao, 116.64);
+    assert.equal(r.aguaPagaBoia, 6.48);
+    assert.deepEqual([r.cargas, r.cargaEnviada, r.cheiosRecebidos, r.pagoFonte], [1, 50, 41, 186.68]);
+    assert.deepEqual([r.enviadosFonte, r.retornadosSemEnvase, r.novos, r.valorNovos], [50, 3, 10, 250]);
+    assert.equal(r.percentualQuebraCarga, 16);
+    assert.deepEqual(r.porMotivo.map((m) => [m.motivo, m.qtd, m.prejuizo]), [["Quebra na Fonte", 6, 150], ["Boia", 2, 56.48], ["Quebra por Funcionário", 1, 32.24]]);
+    assert.deepEqual(r.porResponsavel, [{ nome: "João", qtd: 1, prejuizo: 32.24 }]);
+  });
+});

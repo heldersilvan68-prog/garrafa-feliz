@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { paraMovimentoVasilhame, paraProduto, type ProdutoRow, type VasilhameRow } from "@/lib/mapeadores";
 import { type ItemComposicao, type Produto } from "@/lib/erp";
-import { aPrazo, calcularChegadaCarga, movimentosEstoqueVenda, prepararAjustePatrimonio, saldosNaFonte, IMPACTO_AVARIA, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
+import { aPrazo, calcularChegadaCarga, calcularPagamentoCarga, MOTIVO_BOIA, VALOR_AGUA_PADRAO, movimentosEstoqueVenda, prepararAjustePatrimonio, saldosNaFonte, IMPACTO_AVARIA, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
 
 /** Dados completos da chegada de uma carga da fonte. */
 export type ChegadaCarga = {
@@ -17,7 +17,9 @@ export type ChegadaCarga = {
   forma: string;
   vencimento?: string;
   /** Uma linha por motivo: cada quebra é gravada separadamente no histórico. */
-  avarias: { qtd: number; motivo: MotivoAvaria; valorPerda: number; funcionario?: string; bonificacao?: number }[];
+  avarias: { qtd: number; motivo: MotivoAvaria; valorPerda: number; funcionario?: string; bonificacao?: number; /** Boia: valor da água paga à fonte por unidade. */ aguaPaga?: number }[];
+  /** Valor descontado do pagamento da carga por água bonificada. */
+  valorBonificacao?: number;
   formaPerda: string;
   retornados: number;
   data: string;
@@ -31,6 +33,7 @@ export type ChegadaCarga = {
   /** Onde os vasilhames novos entram no estoque (padrão: vazio). */
   novosComo?: "cheio" | "vazio";
 };
+import { textoReais } from "@/lib/quebras";
 import { CATEGORIA_COMPRA_MERCADORIA, CATEGORIA_ENVASE } from "@/lib/despesas";
 
 export type ItemBaixa = { produtoId: string; qtd: number; modo?: ModoVenda; retornavel?: boolean; composicao?: ItemComposicao[] };
@@ -603,7 +606,17 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       const { recebidos, quebraCarga, quebraCheio } = calcularChegadaCarga(c.enviados, avarias, retornados);
       if (recebidos < 0) throw new Error("Avarias + retornos excedem a quantidade da carga");
       const r2 = (n: number) => Math.round(n * 100) / 100;
-      const valorFinal = r2(Math.max(0, recebidos * c.custoEnvase));
+      const pagamento = calcularPagamentoCarga({
+        enviados: c.enviados,
+        custoEnvase: c.custoEnvase,
+        avarias,
+        retornados,
+        bonificacao,
+        valorBonificacao: c.valorBonificacao ?? 0,
+      });
+      const valorFinal = pagamento.valorFinal;
+      const descontoBonus = pagamento.abatBonificacao;
+      const notaPagamento = `${descontoBonus > 0 ? ` · Desconto da bonificação: ${textoReais(descontoBonus)}` : ""}${pagamento.aguaBoia > 0 ? ` · Água das boias paga à fonte: ${textoReais(pagamento.aguaBoia)}` : ""}`;
 
       const novosCheios = c.novosComo === "cheio" ? novos : 0;
       const novosVazios = novos - novosCheios;
@@ -634,7 +647,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
           produtoId: p.id,
           tipo: "entrada",
           qtd: recebidos,
-          motivo: `Chegada de carga · ${p.nome} (carga ${c.enviados}${quebrados ? ` · ${quebrados} quebra(s)` : ""}${retornados ? ` · ${retornados} retorno(s)` : ""})${bonificacao ? ` · Bonificação da fonte: ${bonificacao} água(s)/envase(s)` : ""}`,
+          motivo: `Chegada de carga · ${p.nome} (carga ${c.enviados}${quebrados ? ` · ${quebrados} quebra(s)` : ""}${retornados ? ` · ${retornados} retorno(s)` : ""})${bonificacao ? ` · Bonificação da fonte: ${bonificacao} água(s)/envase(s)` : ""}${notaPagamento}`,
           deltaCheio: recebidos,
           custoUnitario: c.custoEnvase,
           valorTotal: valorFinal,
@@ -716,11 +729,14 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
               ? await lancarPerda(`Avaria/Perda${local} · ${p.nome} (${a.qtd} un.) — ${rotulo(a)}`, a.valorPerda, unica.forma, rotulo(a))
               : despesaGeral;
           const bonus = Math.max(0, Math.floor(a.bonificacao ?? 0));
+          // O desconto total da carga é repartido entre as linhas pela quantidade bonificada.
+          const descontoLinha = bonificacao > 0 ? r2((descontoBonus * bonus) / bonificacao) : 0;
+          const aguaPaga = a.motivo === MOTIVO_BOIA && !avulsa ? r2(a.qtd * Math.min(c.custoEnvase, Math.max(0, a.aguaPaga ?? VALOR_AGUA_PADRAO))) : 0;
           await logar({
             produtoId: p.id,
             tipo: "avaria_cheio",
             qtd: a.qtd,
-            motivo: `${impacto === "carga" && !avulsa ? `${PREFIXO_AVARIA_CARGA} ` : ""}${rotulo(a)} · Saldos impactados: Patrimônio${impacto === "cheio" ? " e Estoque Cheio" : " (Estoque Cheio preservado)"}${bonus ? ` · Bonificação da fonte: ${bonus} água(s)/envase(s)` : ""}`,
+            motivo: `${impacto === "carga" && !avulsa ? `${PREFIXO_AVARIA_CARGA} ` : ""}${rotulo(a)} · Saldos impactados: Patrimônio${impacto === "cheio" ? " e Estoque Cheio" : " (Estoque Cheio preservado)"}${bonus ? ` · Bonificação da fonte: ${bonus} água(s)/envase(s)` : ""}${descontoLinha > 0 ? ` · Desconto da bonificação: ${textoReais(descontoLinha)}` : ""}${aguaPaga > 0 ? ` · Água paga à fonte: ${textoReais(aguaPaga)}` : ""}`,
             deltaCheio: impacto === "cheio" ? -a.qtd : 0,
             deltaVazio: 0,
             deltaPatrimonio: -a.qtd,

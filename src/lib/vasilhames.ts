@@ -120,6 +120,7 @@ export const MOTIVOS_AVARIA = [
   "Quebra no Descarrego",
   "Quebra Interna no Depósito",
   "Quebra por Funcionário",
+  "Boia",
 ] as const;
 
 export type MotivoAvaria = (typeof MOTIVOS_AVARIA)[number];
@@ -136,7 +137,13 @@ export const IMPACTO_AVARIA: Record<MotivoAvaria, "carga" | "cheio" | "patrimoni
   "Quebra no Descarrego": "carga",
   "Quebra Interna no Depósito": "cheio",
   "Quebra por Funcionário": "cheio",
+  // Boia: chega quebrado na carga, não entra como cheio, mas a água ainda é paga à fonte.
+  Boia: "carga",
 };
+
+export const MOTIVO_BOIA: MotivoAvaria = "Boia";
+/** Valor só da água (sem frete e carrego): pago nas boias e descontado por água bonificada. */
+export const VALOR_AGUA_PADRAO = 3.24;
 
 /** A fonte bonifica envases grátis por garrafão quebrado nela. */
 export const BONIFICACAO_POR_QUEBRA_NA_FONTE = 6;
@@ -176,6 +183,36 @@ export const FILTROS_HISTORICO: Record<"geral" | "cargas" | "rua", TipoMovVasilh
 };
 
 export type AvariaCarga = { qtd: number; motivo: MotivoAvaria };
+
+const centavos = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Valor pago à fonte: quebras na carga e retornos abatem o envase inteiro; a boia ainda paga
+ * só a água; cada água bonificada desconta o valor combinado, sem deixar o total negativo.
+ */
+export function calcularPagamentoCarga(c: {
+  enviados: number;
+  custoEnvase: number;
+  avarias: Array<AvariaCarga & { aguaPaga?: number }>;
+  retornados: number;
+  bonificacao?: number;
+  valorBonificacao?: number;
+}) {
+  const custo = Math.max(0, c.custoEnvase || 0);
+  const enviados = Math.max(0, Math.floor(c.enviados));
+  const { quebraCarga } = calcularChegadaCarga(enviados, c.avarias, c.retornados);
+  const retornados = enviados > 0 ? Math.max(0, Math.floor(c.retornados)) : 0;
+  const totalEnvase = centavos(enviados * custo);
+  const abatAvaria = centavos(quebraCarga * custo);
+  const abatRetorno = centavos(retornados * custo);
+  const aguaBoia = enviados > 0
+    ? centavos(c.avarias.reduce((t, a) => t + (a.motivo === MOTIVO_BOIA ? Math.max(0, Math.floor(a.qtd)) * Math.min(custo, Math.max(0, a.aguaPaga ?? VALOR_AGUA_PADRAO)) : 0), 0))
+    : 0;
+  const antesBonus = centavos(Math.max(0, totalEnvase - abatAvaria - abatRetorno + aguaBoia));
+  const bonus = Math.max(0, Math.floor(c.bonificacao ?? 0));
+  const abatBonificacao = Math.min(antesBonus, centavos(bonus * Math.max(0, c.valorBonificacao ?? 0)));
+  return { totalEnvase, abatAvaria, abatRetorno, aguaBoia, abatBonificacao, valorFinal: centavos(antesBonus - abatBonificacao) };
+}
 
 /** Soma as avarias da carga separando perda em trânsito, quebra de cheios do depósito e baixa só do patrimônio. */
 export function calcularChegadaCarga(enviados: number, avarias: AvariaCarga[], retornados: number) {

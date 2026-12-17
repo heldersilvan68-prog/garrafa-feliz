@@ -24,7 +24,7 @@ import { Campo } from "@/components/ui/campo";
 import { InputMoeda } from "@/components/ui/input-moeda";
 import { brl, getDadosMedidaProduto } from "@/lib/erp";
 import { hojeISO } from "@/lib/caixa";
-import { aPrazo, IMPACTO_AVARIA, bonificacaoFonte, BONIFICACAO_POR_QUEBRA_NA_FONTE, calcularChegadaCarga, FORMAS_COMPRA, MOTIVO_COM_FUNCIONARIO, MOTIVOS_AVARIA, perdaPadraoAvaria, type MotivoAvaria } from "@/lib/vasilhames";
+import { aPrazo, IMPACTO_AVARIA, bonificacaoFonte, BONIFICACAO_POR_QUEBRA_NA_FONTE, calcularChegadaCarga, calcularPagamentoCarga, MOTIVO_BOIA, VALOR_AGUA_PADRAO, FORMAS_COMPRA, MOTIVO_COM_FUNCIONARIO, MOTIVOS_AVARIA, perdaPadraoAvaria, type MotivoAvaria } from "@/lib/vasilhames";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { CATEGORIA_COMPRA_MERCADORIA, CATEGORIA_ENVASE } from "@/lib/despesas";
@@ -547,6 +547,8 @@ type LinhaAvaria = {
   totalManual: number | null;
   funcionario: string;
   bonusManual: string | null;
+  /** Boia: valor da água paga à fonte por unidade. */
+  agua: number;
 };
 
 let proximaChaveAvaria = 1;
@@ -558,6 +560,7 @@ const novaLinhaAvaria = (unit: number): LinhaAvaria => ({
   totalManual: null,
   funcionario: "",
   bonusManual: null,
+  agua: VALOR_AGUA_PADRAO,
 });
 
 function SeloAba({ n }: { n: number }) {
@@ -599,6 +602,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   const [novoTotalManual, setNovoTotalManual] = useState<number | null>(null);
   const [pgNovos, setPgNovos] = useState<Parte[]>([{ forma: "PIX", valor: 0 }]);
   const [novosComo, setNovosComo] = useState<"cheio" | "vazio">("vazio");
+  const [valorBonus, setValorBonus] = useState(VALOR_AGUA_PADRAO);
 
   const produto = vasilhames.find((p) => p.id === id);
   const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -631,10 +635,15 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   );
   const forma = pgEnvase[0]?.forma ?? "PIX";
   const prazo = pgEnvase.length === 1 && aPrazo(forma);
-  const totalEnvase = r2(enviados * custoEnvase);
-  const abatAvaria = r2(quebraCarga * custoEnvase);
-  const abatRetorno = r2(nRetorno * custoEnvase);
-  const valorFinal = r2(Math.max(0, totalEnvase - abatAvaria - abatRetorno));
+  const nBoia = avulsa ? 0 : lancadas.reduce((t, a) => t + (a.motivo === MOTIVO_BOIA ? a.n : 0), 0);
+  const { totalEnvase, abatAvaria, abatRetorno, aguaBoia, abatBonificacao, valorFinal } = calcularPagamentoCarga({
+    enviados,
+    custoEnvase,
+    avarias: lancadas.map((a) => ({ qtd: a.n, motivo: a.motivo, aguaPaga: a.agua })),
+    retornados: nRetorno,
+    bonificacao: bonusTotal,
+    valorBonificacao: valorBonus,
+  });
   const totalNovos = novoTotalManual ?? r2(nNovos * novoUnit);
   const novosCheios = novosComo === "cheio" ? nNovos : 0;
   const deltaCheio = recebidos + novosCheios - quebraCheio;
@@ -664,6 +673,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
     setPgPerda([{ forma: "PIX", valor: 0 }]);
     setPgNovos([{ forma: "PIX", valor: 0 }]);
     setNovosComo("vazio");
+    setValorBonus(VALOR_AGUA_PADRAO);
     setAba("carga");
   };
 
@@ -702,7 +712,9 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
           valorPerda: a.total,
           ...(a.motivo === MOTIVO_COM_FUNCIONARIO && a.funcionario.trim() ? { funcionario: a.funcionario.trim() } : {}),
           ...(a.bonus > 0 ? { bonificacao: a.bonus } : {}),
+          ...(a.motivo === MOTIVO_BOIA ? { aguaPaga: a.agua } : {}),
         })),
+        valorBonificacao: valorBonus,
         formaPerda: pgPerda[0]?.forma ?? "PIX",
         retornados: nRetorno,
         data: hojeISO(),
@@ -875,7 +887,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
                         </SelectContent>
                       </Select>
                     </Campo>
-                    <Campo label="Valor da perda por unidade (R$)" dica={IMPACTO_AVARIA[a.motivo] === "carga" ? "Só o garrafão: a água não é paga (editável)." : "Garrafão + água já paga (editável)."}>
+                    <Campo label="Valor da perda por unidade (R$)" dica={a.motivo === MOTIVO_BOIA ? "Só o garrafão: a água da boia entra no pagamento da carga (editável)." : IMPACTO_AVARIA[a.motivo] === "carga" ? "Só o garrafão: a água não é paga (editável)." : "Garrafão + água já paga (editável)."}>
                       <InputMoeda valor={a.unit} onValor={(n) => setLinha(a.chave, { unit: n, totalManual: null })} />
                     </Campo>
                     <Campo label="Valor total da perda (R$)" dica="Calculado automaticamente (editável).">
@@ -891,12 +903,25 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
                         />
                       </Campo>
                     )}
+                    {a.motivo === MOTIVO_BOIA && (
+                      <Campo
+                        label="Valor da água paga à fonte por boia (R$)"
+                        dica={avulsa ? "Sem carga não há pagamento à fonte." : `Somado ao pagamento da carga: ${brl(r2(a.n * Math.min(custoEnvase, a.agua)))}.`}
+                        className="sm:col-span-2"
+                      >
+                        <InputMoeda valor={a.agua} onValor={(n) => setLinha(a.chave, { agua: n })} />
+                      </Campo>
+                    )}
+                    {a.motivo === "Quebra na Fonte" && (
+                      <Campo label="Desconto por água bonificada (R$)" dica="Descontado do pagamento da carga (editável).">
+                        <InputMoeda valor={valorBonus} onValor={setValorBonus} />
+                      </Campo>
+                    )}
                     {a.motivo === "Quebra na Fonte" && (
                       <Campo
                         label="Bonificação da fonte (águas/envases)"
                         htmlFor={`bonus-${a.chave}`}
                         dica={`${BONIFICACAO_POR_QUEBRA_NA_FONTE} por garrafão quebrado na fonte (editável).`}
-                        className="sm:col-span-2"
                       >
                         <Input
                           id={`bonus-${a.chave}`}
@@ -954,6 +979,8 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
                 <LinhaResumo className="max-lg:hidden" rotulo={`Valor total do envase (${enviados} un.)`} valor={brl(totalEnvase)} />
                 <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Abatimento por avaria (${quebraCarga} un.)`} valor={brl(abatAvaria)} />
                 <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Abatimento por retorno (${nRetorno} un.)`} valor={brl(abatRetorno)} />
+                {aguaBoia > 0 && <LinhaResumo className="max-lg:hidden" rotulo={`+ Água das boias (${nBoia} un.)`} valor={brl(aguaBoia)} />}
+                {abatBonificacao > 0 && <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Bonificação da fonte (${bonusTotal} águas)`} valor={brl(abatBonificacao)} />}
                 <LinhaResumo className="font-semibold lg:mt-1 lg:border-t lg:border-border lg:pt-2" rotulo="Valor final a pagar à fonte" valor={brl(valorFinal)} />
               </>
             )}
@@ -961,7 +988,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
             {nQuebra > 0 && <LinhaResumo rotulo={`Perda por avaria (${nQuebra} un.)`} valor={brl(perdaTotal)} />}
             {bonusTotal > 0 && (
               <p data-testid="bonificacao-total" className="rounded-md border border-primary/40 bg-primary/10 px-2 py-1 font-semibold text-primary">
-                Bonificação da fonte: {bonusTotal} água(s)/envase(s)
+                Bonificação da fonte: {bonusTotal} água(s){avulsa ? "" : ` · desconto de ${brl(abatBonificacao)}`}
               </p>
             )}
             {recebidos >= 0 ? (
