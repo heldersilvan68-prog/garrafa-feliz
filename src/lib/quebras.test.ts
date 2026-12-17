@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { lerAvaria, resumoQuebras } from "@/lib/quebras";
-import { bonificacaoFonte, VALOR_AGUA_PADRAO, calcularChegadaCarga, calcularPagamentoCarga, perdaPadraoAvaria, type MovimentoVasilhame } from "@/lib/vasilhames";
+import { faltantesPagosPendentes, lerFaltantes, notaFaltando, notaFaltantesEntregues, bonificacaoFonte, VALOR_AGUA_PADRAO, calcularChegadaCarga, calcularPagamentoCarga, perdaPadraoAvaria, type MovimentoVasilhame } from "@/lib/vasilhames";
 
 describe("pagamento da carga com bonificação e boia", () => {
   it("a bonificação da fonte desconta do pagamento da carga", () => {
@@ -71,5 +71,42 @@ describe("controle de quebras", () => {
     assert.equal(r.percentualQuebraCarga, 16);
     assert.deepEqual(r.porMotivo.map((m) => [m.motivo, m.qtd, m.prejuizo]), [["Quebra na Fonte", 6, 150], ["Boia", 2, 56.48], ["Quebra por Funcionário", 1, 32.24]]);
     assert.deepEqual(r.porResponsavel, [{ nome: "João", qtd: 1, prejuizo: 32.24 }]);
+  });
+});
+
+describe("cheios faltando na carga (ficaram com o frete)", () => {
+  it("os faltantes não entram no estoque na chegada", () => {
+    assert.equal(calcularChegadaCarga(50, [], 0, 3).recebidos, 47);
+  });
+  it("pagos junto com a carga: paga os 50 e não cobra de novo quando os 3 chegam", () => {
+    assert.equal(calcularPagamentoCarga({ enviados: 50, custoEnvase: 7.24, avarias: [], retornados: 0, faltando: 3 }).valorFinal, 362);
+    const depois = calcularPagamentoCarga({ enviados: 3, custoEnvase: 7.24, avarias: [], retornados: 0, faltantesEntregues: 3 });
+    assert.equal(depois.abatEntregues, 21.72);
+    assert.equal(depois.valorFinal, 0);
+  });
+  it("pagos só na entrega: desconta os 3 agora e cobra quando chegam", () => {
+    assert.equal(calcularPagamentoCarga({ enviados: 50, custoEnvase: 7.24, avarias: [], retornados: 0, faltando: 3, faltandoPago: false }).valorFinal, 340.28);
+    assert.equal(calcularPagamentoCarga({ enviados: 3, custoEnvase: 7.24, avarias: [], retornados: 0 }).valorFinal, 21.72);
+  });
+  it("controla os faltantes já pagos que ainda estão com o frete", () => {
+    const chegada = (motivo: string) => ({ produtoId: "agua", tipo: "entrada", motivo });
+    assert.deepEqual(lerFaltantes(`Chegada de carga${notaFaltando(3, true)}`), { faltaram: 3, pagos: 3, entregues: 0 });
+    assert.deepEqual(lerFaltantes(`Chegada de carga${notaFaltando(2, false)}`), { faltaram: 2, pagos: 0, entregues: 0 });
+    assert.deepEqual(faltantesPagosPendentes([chegada(`Chegada${notaFaltando(3, true)}`)]), { agua: 3 });
+    assert.deepEqual(faltantesPagosPendentes([
+      chegada(`Chegada${notaFaltando(3, true)}`),
+      chegada(`Chegada${notaFaltantesEntregues(2)}`),
+    ]), { agua: 1 });
+    assert.deepEqual(faltantesPagosPendentes([
+      chegada(`Chegada${notaFaltando(3, true)}`),
+      chegada(`Chegada${notaFaltantesEntregues(3)}${notaFaltando(1, true)}`),
+    ]), { agua: 1 });
+  });
+  it("o controle do período soma faltantes e entregas", () => {
+    const r = resumoQuebras([
+      mov({ tipo: "entrada", qtd: 47, motivo: `Chegada de carga · Água (carga 50)${notaFaltando(3, true)}` }),
+      mov({ tipo: "entrada", qtd: 3, motivo: `Chegada de carga · Água (carga 3)${notaFaltantesEntregues(3)}` }),
+    ]);
+    assert.deepEqual([r.faltaram, r.faltantesEntregues, r.cheiosRecebidos], [3, 3, 50]);
   });
 });

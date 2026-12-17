@@ -1,4 +1,4 @@
-import { MOTIVOS_AVARIA, PREFIXO_AVARIA_CARGA, type MovimentoVasilhame } from "@/lib/vasilhames";
+import { lerFaltantes, MOTIVOS_AVARIA, PREFIXO_AVARIA_CARGA, type MovimentoVasilhame } from "@/lib/vasilhames";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const reais = (texto: string, rotulo: string) => {
@@ -46,7 +46,7 @@ export function resumoQuebras(movimentos: MovimentoVasilhame[]) {
   const t = {
     quebrados: 0, quebradosNaCarga: 0, prejuizo: 0, aguaPagaBoia: 0, bonificacao: 0, descontoBonificacao: 0,
     cargas: 0, cargaEnviada: 0, cheiosRecebidos: 0, pagoFonte: 0, enviadosFonte: 0, retornadosSemEnvase: 0,
-    novos: 0, valorNovos: 0,
+    novos: 0, valorNovos: 0, faltaram: 0, faltantesEntregues: 0,
   };
   for (const m of movimentos) {
     if (m.tipo === "avaria_cheio" || m.tipo === "avaria_vazio") {
@@ -73,7 +73,11 @@ export function resumoQuebras(movimentos: MovimentoVasilhame[]) {
       t.cargas += 1;
       t.cheiosRecebidos += m.qtd;
       t.pagoFonte += m.valorTotal ?? 0;
-      t.cargaEnviada += Number(/\(carga (\d+)/.exec(m.motivo ?? "")?.[1] ?? m.qtd);
+      const f = lerFaltantes(m.motivo);
+      t.faltaram += f.faltaram;
+      t.faltantesEntregues += f.entregues;
+      // Os faltantes contam só na carga em que chegam, para não entrar duas vezes na base.
+      t.cargaEnviada += Math.max(0, Number(/\(carga (\d+)/.exec(m.motivo ?? "")?.[1] ?? m.qtd) - f.faltaram);
     } else if (m.tipo === "envasado") t.enviadosFonte += m.qtd;
     else if (m.tipo === "retorno_sem_envase") t.retornadosSemEnvase += m.qtd;
   }

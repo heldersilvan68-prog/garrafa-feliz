@@ -197,6 +197,11 @@ export function calcularPagamentoCarga(c: {
   retornados: number;
   bonificacao?: number;
   valorBonificacao?: number;
+  /** Cheios que ficaram com o frete nesta carga; por padrão já são pagos junto com ela. */
+  faltando?: number;
+  faltandoPago?: boolean;
+  /** Faltantes de cargas anteriores, já pagos, entregues agora: não são cobrados de novo. */
+  faltantesEntregues?: number;
 }) {
   const custo = Math.max(0, c.custoEnvase || 0);
   const enviados = Math.max(0, Math.floor(c.enviados));
@@ -208,14 +213,17 @@ export function calcularPagamentoCarga(c: {
   const aguaBoia = enviados > 0
     ? centavos(c.avarias.reduce((t, a) => t + (a.motivo === MOTIVO_BOIA ? Math.max(0, Math.floor(a.qtd)) * Math.min(custo, Math.max(0, a.aguaPaga ?? VALOR_AGUA_PADRAO)) : 0), 0))
     : 0;
-  const antesBonus = centavos(Math.max(0, totalEnvase - abatAvaria - abatRetorno + aguaBoia));
+  const faltando = enviados > 0 ? Math.max(0, Math.floor(c.faltando ?? 0)) : 0;
+  const abatFaltando = c.faltandoPago === false ? centavos(faltando * custo) : 0;
+  const abatEntregues = centavos(Math.min(enviados, Math.max(0, Math.floor(c.faltantesEntregues ?? 0))) * custo);
+  const antesBonus = centavos(Math.max(0, totalEnvase - abatAvaria - abatRetorno - abatFaltando - abatEntregues + aguaBoia));
   const bonus = Math.max(0, Math.floor(c.bonificacao ?? 0));
   const abatBonificacao = Math.min(antesBonus, centavos(bonus * Math.max(0, c.valorBonificacao ?? 0)));
-  return { totalEnvase, abatAvaria, abatRetorno, aguaBoia, abatBonificacao, valorFinal: centavos(antesBonus - abatBonificacao) };
+  return { totalEnvase, abatAvaria, abatRetorno, abatFaltando, abatEntregues, aguaBoia, abatBonificacao, valorFinal: centavos(antesBonus - abatBonificacao) };
 }
 
 /** Soma as avarias da carga separando perda em trânsito, quebra de cheios do depósito e baixa só do patrimônio. */
-export function calcularChegadaCarga(enviados: number, avarias: AvariaCarga[], retornados: number) {
+export function calcularChegadaCarga(enviados: number, avarias: AvariaCarga[], retornados: number, faltando = 0) {
   const carga = Math.max(0, Math.floor(enviados));
   const vaziosRetornados = carga > 0 ? Math.max(0, Math.floor(retornados)) : 0;
   let perdas = 0;
@@ -228,8 +236,34 @@ export function calcularChegadaCarga(enviados: number, avarias: AvariaCarga[], r
     if (impacto === "cheio") quebraCheio += qtd;
     else if (impacto === "carga" && carga > 0) quebraCarga += qtd;
   }
-  const recebidos = carga > 0 ? carga - quebraCarga - vaziosRetornados : 0;
+  // Cheios que ficaram com o frete não entram agora: seguem pendentes até serem entregues.
+  const recebidos = carga > 0 ? carga - quebraCarga - vaziosRetornados - Math.max(0, Math.floor(faltando)) : 0;
   return { recebidos, quebraCarga, quebraCheio, deltaCheio: quebraCheio > 0 ? -quebraCheio : 0, deltaVazio: 0, deltaPatrimonio: perdas > 0 ? -perdas : 0 };
+}
+
+/** Textos gravados na chegada da carga para rastrear cheios que ficaram com o frete. */
+export const notaFaltando = (qtd: number, pago: boolean) =>
+  qtd > 0 ? ` · Faltaram com o frete: ${qtd} (${pago ? "já pagos" : "a pagar na entrega"})` : "";
+export const notaFaltantesEntregues = (qtd: number) => (qtd > 0 ? ` · Faltantes entregues: ${qtd} (já pagos)` : "");
+
+export const lerFaltantes = (motivo: string | null | undefined) => {
+  const f = /Faltaram com o frete: (\d+) \((já pagos|a pagar na entrega)\)/.exec(motivo ?? "");
+  return {
+    faltaram: Number(f?.[1] ?? 0),
+    pagos: f?.[2] === "já pagos" ? Number(f[1] ?? 0) : 0,
+    entregues: Number(/Faltantes entregues: (\d+)/.exec(motivo ?? "")?.[1] ?? 0),
+  };
+};
+
+/** Cheios já pagos que ainda estão com o frete, por produto (histórico em ordem cronológica). */
+export function faltantesPagosPendentes(movimentos: Array<{ produtoId: string | null; tipo: string; motivo: string | null }>) {
+  const saldos: Record<string, number> = {};
+  for (const m of movimentos) {
+    if (!m.produtoId || m.tipo !== "entrada") continue;
+    const { pagos, entregues } = lerFaltantes(m.motivo);
+    if (pagos || entregues) saldos[m.produtoId] = Math.max(0, (saldos[m.produtoId] ?? 0) - entregues) + pagos;
+  }
+  return saldos;
 }
 
 /** Modo de venda de um item retornável. */

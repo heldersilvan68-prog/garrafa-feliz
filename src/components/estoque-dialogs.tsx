@@ -582,7 +582,7 @@ function LinhaResumo({ rotulo, valor, className }: { rotulo: string; valor: stri
 }
 
 export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNode; produtoId?: string }) {
-  const { produtos, registrarChegadaCarga, emTransitoPorProduto } = useEstoque();
+  const { produtos, registrarChegadaCarga, emTransitoPorProduto, faltantesPagosPorProduto } = useEstoque();
   const vasilhames = produtos.filter((p) => p.retornavel);
   const [aberto, setAberto] = useState(false);
   const [aba, setAba] = useState("carga");
@@ -603,6 +603,9 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   const [pgNovos, setPgNovos] = useState<Parte[]>([{ forma: "PIX", valor: 0 }]);
   const [novosComo, setNovosComo] = useState<"cheio" | "vazio">("vazio");
   const [valorBonus, setValorBonus] = useState(VALOR_AGUA_PADRAO);
+  const [faltando, setFaltando] = useState("0");
+  const [faltandoPago, setFaltandoPago] = useState(true);
+  const [entreguesManual, setEntreguesManual] = useState<string | null>(null);
 
   const produto = vasilhames.find((p) => p.id === id);
   const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -628,15 +631,23 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
   const bonusTotal = lancadas.reduce((t, a) => t + a.bonus, 0);
   const nRetorno = avulsa ? 0 : Math.max(0, Math.floor(Number(retornados) || 0));
   const nNovos = Math.max(0, Math.floor(Number(novos) || 0));
+  const nFaltando = avulsa ? 0 : Math.max(0, Math.floor(Number(faltando) || 0));
+  // Faltantes já pagos de cargas anteriores: sugeridos como entregues agora, sem nova cobrança.
+  const pendentesPagos = Math.max(0, faltantesPagosPorProduto[id] ?? 0);
+  const nEntregues = avulsa ? 0 : Math.min(enviados, pendentesPagos, Math.max(0, Math.floor(Number(entreguesManual ?? pendentesPagos) || 0)));
   const { recebidos, quebraCarga, quebraCheio } = calcularChegadaCarga(
     enviados,
     lancadas.map((a) => ({ qtd: a.n, motivo: a.motivo })),
     nRetorno,
+    nFaltando,
   );
   const forma = pgEnvase[0]?.forma ?? "PIX";
   const prazo = pgEnvase.length === 1 && aPrazo(forma);
   const nBoia = avulsa ? 0 : lancadas.reduce((t, a) => t + (a.motivo === MOTIVO_BOIA ? a.n : 0), 0);
-  const { totalEnvase, abatAvaria, abatRetorno, aguaBoia, abatBonificacao, valorFinal } = calcularPagamentoCarga({
+  const { totalEnvase, abatAvaria, abatRetorno, abatFaltando, abatEntregues, aguaBoia, abatBonificacao, valorFinal } = calcularPagamentoCarga({
+    faltando: nFaltando,
+    faltandoPago,
+    faltantesEntregues: nEntregues,
     enviados,
     custoEnvase,
     avarias: lancadas.map((a) => ({ qtd: a.n, motivo: a.motivo, aguaPaga: a.agua })),
@@ -674,6 +685,9 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
     setPgNovos([{ forma: "PIX", valor: 0 }]);
     setNovosComo("vazio");
     setValorBonus(VALOR_AGUA_PADRAO);
+    setFaltando("0");
+    setFaltandoPago(true);
+    setEntreguesManual(null);
     setAba("carga");
   };
 
@@ -687,7 +701,7 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
       return;
     }
     if (recebidos < 0) {
-      toast.error("Avarias + retornos não podem exceder a quantidade da carga.");
+      toast.error("Avarias + retornos + faltantes não podem exceder a quantidade da carga.");
       return;
     }
     if (
@@ -715,6 +729,9 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
           ...(a.motivo === MOTIVO_BOIA ? { aguaPaga: a.agua } : {}),
         })),
         valorBonificacao: valorBonus,
+        faltando: nFaltando,
+        faltandoPago,
+        faltantesEntregues: nEntregues,
         formaPerda: pgPerda[0]?.forma ?? "PIX",
         retornados: nRetorno,
         data: hojeISO(),
@@ -784,6 +801,36 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
                     <Campo label="Custo de envase por unidade (R$)">
                       <InputMoeda valor={custoEnvase} onValor={setCustoEnvase} />
                     </Campo>
+                    <Campo
+                      label="Cheios faltando (ficaram com o frete)"
+                      htmlFor="qtdFaltando"
+                      dica="Não entram no estoque agora; ficam pendentes até o frete trazer."
+                    >
+                      <Input id="qtdFaltando" type="number" min={0} value={faltando} onChange={(e) => setFaltando(e.target.value)} />
+                    </Campo>
+                    {nFaltando > 0 && (
+                      <Campo label="Pagamento dos faltantes">
+                        <Select value={faltandoPago ? "pago" : "depois"} onValueChange={(v) => setFaltandoPago(v === "pago")}>
+                          <SelectTrigger aria-label="Pagamento dos faltantes">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pago">Pago junto com esta carga</SelectItem>
+                            <SelectItem value="depois">Pagar só quando chegarem</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </Campo>
+                    )}
+                    {pendentesPagos > 0 && (
+                      <Campo
+                        label="Faltantes já pagos entregues agora"
+                        htmlFor="qtdEntregues"
+                        dica={`${pendentesPagos} cheio(s) já pago(s) ainda com o frete. Os entregues entram no estoque sem cobrar de novo.`}
+                        className="sm:col-span-2"
+                      >
+                        <Input id="qtdEntregues" type="number" min={0} max={pendentesPagos} value={entreguesManual ?? String(nEntregues)} onChange={(e) => setEntreguesManual(e.target.value)} />
+                      </Campo>
+                    )}
                     <PagamentoMisto label={`Pagamento do envase (${brl(valorFinal)})`} total={valorFinal} partes={pgEnvase} onChange={setPgEnvase} />
                     {prazo && (
                       <Campo label="Vencimento do boleto" htmlFor="vencEnvase">
@@ -979,6 +1026,8 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
                 <LinhaResumo className="max-lg:hidden" rotulo={`Valor total do envase (${enviados} un.)`} valor={brl(totalEnvase)} />
                 <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Abatimento por avaria (${quebraCarga} un.)`} valor={brl(abatAvaria)} />
                 <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Abatimento por retorno (${nRetorno} un.)`} valor={brl(abatRetorno)} />
+                {abatFaltando > 0 && <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Faltantes a pagar na entrega (${nFaltando} un.)`} valor={brl(abatFaltando)} />}
+                {abatEntregues > 0 && <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Faltantes já pagos (${nEntregues} un.)`} valor={brl(abatEntregues)} />}
                 {aguaBoia > 0 && <LinhaResumo className="max-lg:hidden" rotulo={`+ Água das boias (${nBoia} un.)`} valor={brl(aguaBoia)} />}
                 {abatBonificacao > 0 && <LinhaResumo className="text-destructive max-lg:hidden" rotulo={`− Bonificação da fonte (${bonusTotal} águas)`} valor={brl(abatBonificacao)} />}
                 <LinhaResumo className="font-semibold lg:mt-1 lg:border-t lg:border-border lg:pt-2" rotulo="Valor final a pagar à fonte" valor={brl(valorFinal)} />
@@ -998,7 +1047,12 @@ export function RetornoEnvaseDialog({ children, produtoId }: { children: ReactNo
                 <div><p className="text-muted-foreground">Patrimônio</p><p className="text-sm font-semibold tabular-nums">{sinal(deltaPatrimonio)}</p></div>
               </div>
             ) : (
-              <p className="text-xs font-medium text-destructive">Avarias + retornos excedem a quantidade da carga.</p>
+              <p className="text-xs font-medium text-destructive">Avarias + retornos + faltantes excedem a quantidade da carga.</p>
+            )}
+            {nFaltando > 0 && (
+              <p data-testid="faltando-resumo" className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                {nFaltando} cheio(s) com o frete: {faltandoPago ? "já pagos, entram depois sem nova cobrança." : "serão pagos na entrega."}
+              </p>
             )}
             {quebraCheio > 0 && (
               <p className="text-xs text-muted-foreground max-lg:hidden">

@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { paraMovimentoVasilhame, paraProduto, type ProdutoRow, type VasilhameRow } from "@/lib/mapeadores";
 import { type ItemComposicao, type Produto } from "@/lib/erp";
-import { aPrazo, calcularChegadaCarga, calcularPagamentoCarga, MOTIVO_BOIA, VALOR_AGUA_PADRAO, movimentosEstoqueVenda, prepararAjustePatrimonio, saldosNaFonte, IMPACTO_AVARIA, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
+import { aPrazo, faltantesPagosPendentes, notaFaltando, notaFaltantesEntregues, calcularChegadaCarga, calcularPagamentoCarga, MOTIVO_BOIA, VALOR_AGUA_PADRAO, movimentosEstoqueVenda, prepararAjustePatrimonio, saldosNaFonte, IMPACTO_AVARIA, PREFIXO_AVARIA_CARGA, type ModoVenda, type MotivoAvaria, type MovimentoVasilhame, type TipoMovVasilhame } from "@/lib/vasilhames";
 
 /** Dados completos da chegada de uma carga da fonte. */
 export type ChegadaCarga = {
@@ -18,6 +18,11 @@ export type ChegadaCarga = {
   vencimento?: string;
   /** Uma linha por motivo: cada quebra é gravada separadamente no histórico. */
   avarias: { qtd: number; motivo: MotivoAvaria; valorPerda: number; funcionario?: string; bonificacao?: number; /** Boia: valor da água paga à fonte por unidade. */ aguaPaga?: number }[];
+  /** Cheios que ficaram com o frete: não entram agora e seguem pendentes. */
+  faltando?: number;
+  faltandoPago?: boolean;
+  /** Faltantes já pagos de cargas anteriores entregues nesta chegada. */
+  faltantesEntregues?: number;
   /** Valor descontado do pagamento da carga por água bonificada. */
   valorBonificacao?: number;
   formaPerda: string;
@@ -62,6 +67,8 @@ type Ctx = {
   carregandoMaisMovimentos: boolean;
   emTransitoFonte: number;
   emTransitoPorProduto: Record<string, number>;
+  /** Cheios já pagos que ainda estão com o frete, por produto. */
+  faltantesPagosPorProduto: Record<string, number>;
   carregando: boolean;
   salvar: (p: Produto) => void;
   remover: (id: string) => void;
@@ -133,7 +140,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
     () => movimentosQuery.data?.pages.flat() ?? [],
     [movimentosQuery.data],
   );
-  const { data: emTransitoPorProduto = {} } = useQuery({
+  const { data: fonte } = useQuery({
     queryKey: ["movimentos-vasilhames", "saldo-transito", userId],
     enabled: !!userId,
     queryFn: async () => {
@@ -150,12 +157,14 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
         movimentosFonte.push(...(data ?? []).map((m) => ({ ...m, produtoId: m.product_id, deltaPatrimonio: m.delta_patrimonio })));
         if ((data?.length ?? 0) < 1000) break;
       }
-      return saldosNaFonte(movimentosFonte);
+      return { saldos: saldosNaFonte(movimentosFonte), faltantes: faltantesPagosPendentes(movimentosFonte) };
     },
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
 
+  const emTransitoPorProduto = useMemo(() => fonte?.saldos ?? {}, [fonte]);
+  const faltantesPagosPorProduto = useMemo(() => fonte?.faltantes ?? {}, [fonte]);
   const emTransitoFonte = Object.values(emTransitoPorProduto).reduce((total, saldo) => total + saldo, 0);
 
   const invalidar = () => {
@@ -603,8 +612,12 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       const retornados = Math.max(0, Math.floor(c.retornados));
       const novos = Math.max(0, Math.floor(c.novos ?? 0));
       const avulsa = c.enviados <= 0;
-      const { recebidos, quebraCarga, quebraCheio } = calcularChegadaCarga(c.enviados, avarias, retornados);
-      if (recebidos < 0) throw new Error("Avarias + retornos excedem a quantidade da carga");
+      const faltando = avulsa ? 0 : Math.max(0, Math.floor(c.faltando ?? 0));
+      const faltandoPago = c.faltandoPago !== false;
+      const entregues = avulsa ? 0 : Math.min(Math.floor(c.enviados), Math.max(0, Math.floor(c.faltantesEntregues ?? 0)));
+      const { recebidos, quebraCarga, quebraCheio } = calcularChegadaCarga(c.enviados, avarias, retornados, faltando);
+      if (recebidos < 0) throw new Error("Avarias + retornos + faltantes excedem a quantidade da carga");
+      if (faltando > 0 && recebidos <= 0) throw new Error("Registre a carga quando pelo menos um cheio for recebido");
       const r2 = (n: number) => Math.round(n * 100) / 100;
       const pagamento = calcularPagamentoCarga({
         enviados: c.enviados,
@@ -613,10 +626,13 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
         retornados,
         bonificacao,
         valorBonificacao: c.valorBonificacao ?? 0,
+        faltando,
+        faltandoPago,
+        faltantesEntregues: entregues,
       });
       const valorFinal = pagamento.valorFinal;
       const descontoBonus = pagamento.abatBonificacao;
-      const notaPagamento = `${descontoBonus > 0 ? ` · Desconto da bonificação: ${textoReais(descontoBonus)}` : ""}${pagamento.aguaBoia > 0 ? ` · Água das boias paga à fonte: ${textoReais(pagamento.aguaBoia)}` : ""}`;
+      const notaPagamento = `${descontoBonus > 0 ? ` · Desconto da bonificação: ${textoReais(descontoBonus)}` : ""}${pagamento.aguaBoia > 0 ? ` · Água das boias paga à fonte: ${textoReais(pagamento.aguaBoia)}` : ""}${notaFaltando(faltando, faltandoPago)}${notaFaltantesEntregues(entregues)}`;
 
       const novosCheios = c.novosComo === "cheio" ? novos : 0;
       const novosVazios = novos - novosCheios;
@@ -774,6 +790,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
       carregandoMaisMovimentos: movimentosQuery.isFetchingNextPage,
       emTransitoFonte: Math.max(0, emTransitoFonte),
       emTransitoPorProduto,
+      faltantesPagosPorProduto,
       carregando: isLoading,
       salvar: (p) => salvarMut.mutate(p),
       remover: (id) => removerMut.mutate(id),
@@ -792,7 +809,7 @@ export function EstoqueProvider({ children }: { children: ReactNode }) {
        baixaVenda: (itens, vaziosRecolhidos, vinculo) =>
          baixaMut.mutateAsync({ itens, vaziosRecolhidos, vinculo }).then(() => undefined),
     }),
-    [produtos, movimentos, movimentosQuery.fetchNextPage, movimentosQuery.hasNextPage, movimentosQuery.isFetchingNextPage, emTransitoFonte, emTransitoPorProduto, isLoading, salvarMut.mutate, removerMut.mutate, entradaMut.mutate, vaziosMut.mutate, comprarMut.mutateAsync, patrimonioMut.mutateAsync, retornoMut.mutateAsync, avariaMut.mutateAsync, devolucaoMut.mutateAsync, estornoMut.mutateAsync, baixaMut.mutate, chegadaMut.mutateAsync],
+    [produtos, movimentos, movimentosQuery.fetchNextPage, movimentosQuery.hasNextPage, movimentosQuery.isFetchingNextPage, emTransitoFonte, emTransitoPorProduto, faltantesPagosPorProduto, isLoading, salvarMut.mutate, removerMut.mutate, entradaMut.mutate, vaziosMut.mutate, comprarMut.mutateAsync, patrimonioMut.mutateAsync, retornoMut.mutateAsync, avariaMut.mutateAsync, devolucaoMut.mutateAsync, estornoMut.mutateAsync, baixaMut.mutate, chegadaMut.mutateAsync],
   );
 
   return (

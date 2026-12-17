@@ -30,7 +30,8 @@ function Indicador({ titulo, valor, nota, destaque }: { titulo: string; valor: s
 /** Quebras e movimentação das cargas no período, lidas do histórico de vasilhames. */
 export function ControleQuebras() {
   const { userId } = useAuth();
-  const { produtos } = useEstoque();
+  const { produtos, faltantesPagosPorProduto } = useEstoque();
+  const pendentesFrete = Object.values(faltantesPagosPorProduto).reduce((t, n) => t + n, 0);
   const periodo = usePeriodo("mes");
   const { inicio, fim } = periodo.faixa;
   const [todas, setTodas] = useState(false);
@@ -85,6 +86,7 @@ export function ControleQuebras() {
               <Indicador titulo="Cargas recebidas" valor={String(r.cargas)} nota={`${r.cheiosRecebidos} cheios entraram no depósito`} />
               <Indicador titulo="Pago à fonte (envase)" valor={brl(r.pagoFonte)} nota={r.cheiosRecebidos > 0 ? `${brl(r.pagoFonte / r.cheiosRecebidos)} por cheio recebido` : "Sem cargas no período"} />
               <Indicador titulo="Vazios enviados à fonte" valor={String(r.enviadosFonte)} nota={`${r.retornadosSemEnvase} voltaram sem envasar`} />
+              <Indicador destaque={pendentesFrete > 0} titulo="Faltaram na carga (com o frete)" valor={String(r.faltaram)} nota={`${r.faltantesEntregues} entregues depois · ${pendentesFrete} já pagos ainda pendentes`} />
               <Indicador titulo="Vasilhames novos comprados" valor={String(r.novos)} nota={brl(r.valorNovos)} />
             </div>
 
